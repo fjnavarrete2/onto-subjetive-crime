@@ -1,0 +1,366 @@
+{
+  "es": {
+    "home": {
+      "title": "Herramienta de apoyo jurídico basada en ontología para la clasificación de informes policiales sobre delitos contra la propiedad",
+      "description": "Apoyo a jueces y fiscales con clasificaciones jurídicas explicables",
+      "btn_process": "Procesamiento de atestado con IA",
+      "btn_visualize": "Resumen y clasificación del informe"
+    },
+    "common": {
+      "back": "Volver",
+      "close": "Cerrar",
+      "loading": "Cargando...",
+      "success": "Éxito",
+      "error": "Error",
+      "pending": "Pendiente",
+      "search": "Buscar...",
+      "status": {
+        "ok": "● Éxito",
+        "error": "● Error",
+        "waiting": "○ Esperando"
+      },
+      "pagination": {
+        "show": "Mostrar:",
+        "rows": "filas",
+        "prev": "Anterior",
+        "next": "Siguiente",
+        "page_of": "Página ",
+        "page_of2": " de "
+      }
+    },
+    "atestados": {
+	  "principalTitle": "Procesamiento de Atestado con IA",
+	  "subtittle": "Sube un documento (PDF/DOCX) para extraer entidades, generar el grafos e importar a Neo4j.",
+      "title": "Procesamiento de Atestado con IA",
+      "subtitle": "Sube un documento (PDF/DOCX) para extraer entidades, generar grafos e importar a Neo4j.",
+      "steps": {
+        "step1": "Selecciona",
+        "step2": "Procesa",
+        "step3": "Descarga",
+        "step4": "Infiere",
+        "step5": "Importa"
+      },
+      "btns": {
+        "select": "Seleccionar archivo",
+        "process": "Procesar documento",
+        "download": "Descargar RDF",
+        "infer": "Aplicar el razonador",
+        "import": "Importar a Neo4j",
+        "download_tooltip": "Para agilizar las pruebas de generación de grafos y la importación en Neo4j, carga un fichero json de procesamiento"
+      },
+      "preview": {
+        "no_file": "Sin archivo seleccionado",
+        "delete": "Eliminar archivo"
+      },
+      "panel": {
+        "title": "Panel de Control de Procesos",
+        "col_action": "Acción",
+        "col_status": "Estado",
+        "col_detail": "Detalle",
+        "actions": {
+          "process": "Procesar Documento",
+          "download": "Descargar Grafo RDF",
+          "infer": "Aplicar el razonador",
+          "import": "Importación a Neo4j"
+        }
+      },
+      "debug": {
+        "title": "Inspeccionar Respuesta Técnica (JSON)",
+        "no_data": "No hay datos técnicos disponibles para esta acción."
+      },
+      "loading": {
+        "title": "La IA está analizando el atestado...",
+        "wait": "Esto puede tardar unos segundos"
+      },
+      "messages": {
+        "waiting": "-",
+        "success": "Finalizado con éxito",
+        "error": "Error en el proceso"
+      }
+    },
+    "analizador": {
+      "title": "Visualización de Resúmenes y Resultados",
+      "subtitle": "Cargue un documento (PDF o DOCX) para ver las frases que respaldan los datos extraídos, así como el resumen y la clasificación del informe.",
+      "steps": {
+        "step1": "Selecciona archivo",
+        "step2": "Referencia atestado",
+        "step3": "Visualiza resumen",
+        "step4": "Visualiza resultados"
+      },
+      "btns": {
+        "select": "Seleccionar archivo",
+        "references": "Visualizar Fuentes",
+        "summary": "Ver Resumen Atestado",
+        "results": "Ver Resultados Atestado"
+      },
+      "preview": {
+        "no_file": "Sin archivo seleccionado",
+        "delete": "Eliminar archivo"
+      },
+      "panel": {
+        "title": "Estado del Procesamiento",
+        "col_process": "Proceso",
+        "col_status": "Estado",
+        "col_detail": "Detalle",
+        "rows": {
+          "references": "Análisis de Fuentes",
+          "summary": "Resumen del Atestado",
+          "results": "Resultados de la calificación"
+        }
+      },
+      "debug": {
+        "title": "Inspeccionar Respuesta Técnica (JSON)",
+        "waiting": "Esperando ejecución..."
+      },
+      "loading": {
+        "references": "Descargando fuentes...",
+        "summary": "Generando resumen de tuplas desde el grafo...",
+        "results": "Calculando probabilidades de artículos..."
+      },
+      "ok": {
+        "references": "fuentes encontradas",
+        "summary":  "relaciones y entidades encontradas",
+        "results": "artículos analizados"
+      },
+      "viewer": "Visor de Documento"
+    },
+    "resultado": {
+      "title": "Resultados del atestado",
+      "prob_table_title": "Probabilidad de calificación por artículo",
+      "col_article": "Artículo",
+      "col_prob": "Probabilidad",
+      "col_uncert": "Incertidumbre",
+      "col_props": "Características",
+      "col_summary": "Resumen",
+      "col_graph": "Grafo",
+      "info_caracteristica": {
+        "titulo": "Leyenda de Características",
+        "cabecera_presente": "Presente (Verde):",
+        "cuerpo_presente": " La característica aparece reflejada en los hechos del atestado.",
+        "cabecera_ausente": "Ausente (Rojo):",
+        "cuerpo_ausente": " Característica imprescindible para el artículo que",
+        "cuerpo_ausente2": " no aparece",
+        "cuerpo_ausente3": "  en los hechos."
+      },
+      "modal": {
+        "graph_title": "Visor de Grafo: ",
+        "summary_title": "Tablas de Resumen: ",
+        "for_report": " para el atestado ",
+        "close": "Cerrar Ventana",
+        "ontology_rel": "Relaciones de la Ontología",
+        "entities_nodes": "Entidades y Nodos",
+        "for": "para el atestado"
+      }
+    },
+    "resumen_tabla": {
+      "summary_view_title": "Resumen del atestado",
+      "panel": {
+        "rows": {
+          "summary": "Relaciones",
+          "nodes": "Entidades/Nodos"
+        }
+      }
+    },
+    "grafo": {
+      "cols": {
+        "ref": "Ref",
+        "origin": "Origen",
+        "relation": "Relación",
+        "dest": "Destino",
+        "element": "Elemento",
+        "labels": "Etiquetas (Clases)",
+        "props": "Propiedades Extraídas"
+      },
+      "adjust": "Ajustar"
+    },
+	"footer": {
+      "copyright": "2026 Universidad de Málaga"
+    },
+	"navbar": {
+      "process": "Procesamiento de Atestado",
+      "visualize": "Visualización de resúmenes y resultados"
+    }
+  },
+  "en": {
+    "home": {
+      "title": "Ontology-based legal support tool for the classification of property-crime police reports",
+      "description": "Supporting judges and prosecutors with explainable legal classifications",
+      "btn_process": "Process report",
+      "btn_visualize": "Report Summary & Classification"
+    },
+    "common": {
+      "back": "Back",
+      "close": "Close",
+      "loading": "Loading...",
+      "success": "Success",
+      "error": "Error",
+      "pending": "Pending",
+      "search": "Search...",
+      "status": {
+        "ok": "● Success",
+        "error": "● Error",
+        "waiting": "○ Waiting"
+      },
+      "pagination": {
+        "show": "Show:",
+        "rows": "rows",
+        "prev": "Previous",
+        "next": "Next",
+        "page_of": "Page ",
+        "page_of2": " of "
+      }
+    },
+    "atestados": {
+      "principalTitle": "Ontology- and LLM-based Report Processing",
+      "subtittle": "Upload a document (PDF or DOCX) to perform entity extraction, graph generation, and Neo4j import.",
+      "title": "Process report",
+      "subtitle": "Upload a document (PDF or DOCX) to perform entity extraction, graph generation, and Neo4j import.",
+      "steps": {
+        "step1": "Select",
+        "step2": "Process",
+        "step3": "Download",
+        "step4": "Infer",
+        "step5": "Import"
+      },
+      "btns": {
+        "select": "Select file",
+        "process": "Process document",
+        "download": "Download graph",
+        "infer": "Apply reasoning",
+        "import": "Import to Neo4j",
+        "download_tooltip": "To streamline graph generation testing and importing into Neo4j, upload a processing JSON file"
+      },
+      "preview": {
+        "no_file": "No file selected",
+        "delete": "Delete file"
+      },
+      "panel": {
+        "title": "Process Control Panel",
+        "col_action": "Action",
+        "col_status": "Status",
+        "col_detail": "Detail",
+        "actions": {
+          "process": "Process Document",
+          "download": "Download RDF Graph",
+          "infer": "Apply reasoning",
+          "import": "Neo4j Import"
+        }
+      },
+      "debug": {
+        "title": "Inspect Technical Response (JSON)",
+        "no_data": "No technical data available for this action."
+      },
+      "loading": {
+        "title": "AI is analyzing the report...",
+        "wait": "This may take a few seconds"
+      },
+      "messages": {
+        "waiting": "-",
+        "success": "Completed successfully",
+        "error": "Process error"
+      }
+    },
+    "analizador": {
+      "title": "Report Summary & Classification",
+      "subtitle": "Upload a document (PDF or DOCX) to view supporting sentences for extracted facts and the report summary and classification.",
+      "steps": {
+        "step1": "Select file",
+        "step2": "Reference report",
+        "step3": "View summary",
+        "step4": "View results"
+      },
+      "btns": {
+        "select": "Select file",
+        "references": "View Sources",
+        "summary": "View Report Summary",
+        "results": "View Report Results"
+      },
+      "preview": {
+        "no_file": "No file selected",
+        "delete": "Delete file"
+      },
+      "panel": {
+        "title": "Processing Status",
+        "col_process": "Process",
+        "col_status": "Status",
+        "col_detail": "Detail",
+        "rows": {
+          "references": "Sources Analysis",
+          "summary": "Report Summary",
+          "results": "Qualification Results"
+        }
+      },
+      "debug": {
+        "title": "Inspect Technical Response (JSON)",
+        "waiting": "Waiting for execution..."
+      },
+      "loading": {
+        "references": "Downloading sources...",
+        "summary": "Generating tuple summary from graph...",
+        "results": "Calculating article probabilities..."
+      },
+      "ok": {
+        "references": "sources found",
+        "summary": "rellationships ans entities found",
+        "results": "analysed items"
+      },
+      "viewer": "Document Viewer"
+    },
+    "resultado": {
+      "title": "Report Results",
+      "prob_table_title": "Qualification probability per article",
+      "col_article": "Article",
+      "col_prob": "Probability",
+      "col_uncert": "Uncertainty",
+      "col_props": "Characteristics",
+      "col_summary": "Summary",
+      "col_graph": "Graph",
+      "info_caracteristica": {
+        "titulo": "Legend of Characteristics",
+        "cabecera_presente": "Present (Green):",
+        "cuerpo_presente": " The characteristic is reflected in the facts of the report.",
+        "cabecera_ausente": "Absent (Red):",
+        "cuerpo_ausente": " Essential characteristic for the item that does",
+        "cuerpo_ausente2": " not appear",
+        "cuerpo_ausente3": "  in the facts."
+      },
+      "modal": {
+        "graph_title": "Graph Viewer: ",
+        "summary_title": "Summary Tables: ",
+        "for_report": " for report ",
+        "close": "Close Window",
+        "ontology_rel": "Ontology Relations",
+        "entities_nodes": "Entities and Nodes",
+        "for": "for report"
+      }
+    },
+    "resumen_tabla": {
+      "summary_view_title": "Report Summary",
+      "panel": {
+        "rows": {
+          "summary": "Relations",
+          "nodes": "Entities/Nodes"
+        }
+      }
+    },
+    "grafo": {
+      "cols": {
+        "ref": "Ref",
+        "origin": "Origin",
+        "relation": "Relation",
+        "dest": "Destination",
+        "element": "Element",
+        "labels": "Labels (Classes)",
+        "props": "Extracted Properties"
+      },
+      "adjust": "Adjust"
+    },
+	"footer": {
+      "copyright": "2026 University of Malaga"
+    },
+	"navbar": {
+      "process": "Report Processing",
+      "visualize": "Report Summary & Classification"
+    }
+  }
+}
