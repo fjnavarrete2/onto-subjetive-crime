@@ -1,13 +1,13 @@
 services:
   database:
-    image: neo4j:latest
+    image: neo4j:5.26.0
     ports:
       - "7474:7474" # Interfaz HTTP (Browser)
       - "7687:7687" # Protocolo Bolt para Python
     environment:
       - NEO4J_AUTH=neo4j/password123
       # 1. Cargar plugins oficiales
-      - NEO4J_PLUGINS=["apoc", "apoc-extended"]
+      - NEO4J_PLUGINS=["apoc"]
       # 2. Desbloquear procedimientos (incluido el tuyo)
       - NEO4J_dbms_security_procedures_unrestricted=apoc.*,n10s.*,ontology.util.*
       - NEO4J_dbms_security_procedures_allowlist=apoc.*,n10s.*,ontology.util.*
@@ -22,6 +22,7 @@ services:
       # 4. Mapear tu JAR personalizado a la carpeta de plugins de Neo4j
       - ./backend/plugins/Neo4jOntologyLibrary-1.28-JSS.jar:/plugins/Neo4jOntologyLibrary-1.28-JSS.jar
       - ./backend/plugins/neosemantics-5.26.0.jar:/plugins/neosemantics-5.26.0.jar
+      - ./backend/plugins/apoc-extended-5.26.0.jar:/plugins/apoc-extended-5.26.0.jar
           
   backend:
     build: ./backend
