@@ -517,6 +517,7 @@ class Neo4jManager:
                     record["origen"], 
                     record["relacion"], 
                     record["destino"],
+                    record["tipo"],
                     record["texto_referencia"],
                     record["opinion"]) 
                     for record in result
