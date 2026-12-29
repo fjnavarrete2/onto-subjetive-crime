@@ -233,7 +233,7 @@ def analizarAtestado(atestado_llm: AtestadoLLM, name: str, laws: List[str], trav
 
         fin = datetime.now()
         ha = fin.strftime("%H:%M:%S")
-        print(f"\n⏳ {ha} - Fin extracción Tiempo transcurrido: {tiempo_transcurrido(inicio, fin)}")
+        print(f"\n⏳ {ha} - Fin extracción {name}- Tiempo transcurrido: {tiempo_transcurrido(inicio, fin)}")
 
         # return {"respuestas": analisis_atestados}
         return analisis_atestados
