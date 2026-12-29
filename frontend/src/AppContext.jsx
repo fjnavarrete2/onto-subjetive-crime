@@ -7,6 +7,7 @@ export const AppProvider = ({ children }) => {
   const [file, setFile] = useState(null);
   const [debugJson, setDebugJson] = useState(null); // Para mostrar el JSON
   const [language, setLanguage] = useState('es'); // 'es' o 'en'
+  const [userName, setUserName] = useState('Usuario_1'); // 'es' o 'en'
   const [actionStatus, setActionStatus] = useState({
     referencias: { status: 'esperando', msg: '-' },
     resumen: { status: 'esperando', msg: '-' },
@@ -28,7 +29,7 @@ export const AppProvider = ({ children }) => {
   return (
     <AppContext.Provider value={{ 
       language, setLanguage, t, toggleLanguage,
-      file, setFile, actionStatus, setActionStatus,debugJson, setDebugJson 
+      file, setFile, actionStatus, setActionStatus,debugJson, setDebugJson, userName 
     }}>
       {children}
     </AppContext.Provider>

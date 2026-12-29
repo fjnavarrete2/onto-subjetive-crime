@@ -6,6 +6,19 @@
       "btn_process": "Procesamiento de atestado con IA",
       "btn_visualize": "Resumen y clasificación del informe"
     },
+    "options": {
+        "certain": "Cierto (confirmado)",
+        "false_confirmed": "Falso (confirmado)",
+        "slightly_doubtful": "Ligeramente dudoso",
+        "doubtful": "Dudoso",
+        "very_doubtful": "Muy dudoso",
+        "completely_unsure": "Completamente inseguro",
+        "slightly_unsure": "Ligeramente inseguro",
+        "unsure": "Inseguro",
+        "very_unsure": "Muy inseguro",
+        "might_be_false": "Podría ser falso",
+        "possibly_false": "Posiblemente falso"
+      },
     "common": {
       "back": "Volver",
       "close": "Cerrar",
@@ -129,8 +142,10 @@
       "prob_table_title": "Probabilidad de calificación por artículo",
       "col_article": "Artículo",
       "col_prob": "Probabilidad",
+      "col_sub": "P. Subjetiva",
       "col_uncert": "Incertidumbre",
       "col_props": "Características",
+      "col_consensus": "Consenso",
       "col_summary": "Resumen",
       "col_graph": "Grafo",
       "info_caracteristica": {
@@ -152,6 +167,31 @@
         "for": "para el atestado"
       }
     },
+    "consenso": {
+      "cols": {
+        "operator": "Operador",
+        "result": "Resultado",
+        "description": "Descripción"
+      },
+      "operators": {
+        "abf": {
+          "name": "ABF (Average)",
+          "desc": "Average Belief Fusion: Calcula el promedio simple de las creencias de las distintas fuentes."
+        },
+        "wbf": {
+          "name": "WBF (Weighted Average)",
+          "desc": "Weighted Belief Fusion: Realiza un promedio ponderado basado en el peso o confianza de cada fuente."
+        },
+        "bcf": {
+          "name": "BCF (No Willingness)",
+          "desc": "Base Consensus Fusion: Fusión de consenso base sin disposición a comprometer la incertidumbre."
+        },
+        "ccf": {
+          "name": "CCF (Conflicts to Uncert.)",
+          "desc": "Cautious Consensus Fusion: Fusión cautelosa que convierte los conflictos entre fuentes en incertidumbre."
+        }
+      }
+    },
     "resumen_tabla": {
       "summary_view_title": "Resumen del atestado",
       "panel": {
@@ -167,9 +207,23 @@
         "origin": "Origen",
         "relation": "Relación",
         "dest": "Destino",
+        "opinion": "Opinión",
         "element": "Elemento",
         "labels": "Etiquetas (Clases)",
         "props": "Propiedades Extraídas"
+      },
+      "options": {
+        "cierto": "Cierto confirmado (1.0, 0.0)",
+        "ligeramente_dudoso": "Ligeramente dudoso (0.8, 0.2)",
+        "dudoso": "Dudoso (0.5, 0.5)",
+        "muy_dudoso": "Muy dudoso (0.2, 0.8)",
+        "completamente_inseguro": "Completamente inseguro (0.0, 1.0)",
+        "ligeramente_inseguro": "Ligeramente inseguro (0.4, 0.2)",
+        "inseguro": "Inseguro (0.25, 0.5)",
+        "muy_inseguro": "Muy inseguro (0.1, 0.8)",
+        "podria_ser_falso": "Podría ser falso (0.0, 0.5)",
+        "posiblemente_falso": "Posiblemente falso (0.0, 0.2)",
+        "falso_confirmado": "Falso confirmado (0.0, 0.0)"
       },
       "adjust": "Ajustar"
     },
@@ -188,6 +242,19 @@
       "btn_process": "Process report",
       "btn_visualize": "Report Summary & Classification"
     },
+    "options": {
+        "certain": "Certain (confirmed)",
+        "false_confirmed": "False (confirmed)",
+        "slightly_doubtful": "Slightly doubtful",
+        "doubtful": "Doubtful",
+        "very_doubtful": "Very doubtful",
+        "completely_unsure": "Completely unsure",
+        "slightly_unsure": "Slightly unsure",
+        "unsure": "Unsure",
+        "very_unsure": "Very unsure",
+        "might_be_false": "Might be false",
+        "possibly_false": "Possibly false"
+      },
     "common": {
       "back": "Back",
       "close": "Close",
@@ -311,8 +378,10 @@
       "prob_table_title": "Qualification probability per article",
       "col_article": "Article",
       "col_prob": "Probability",
+      "col_sub": "Subjetive P.",
       "col_uncert": "Uncertainty",
       "col_props": "Characteristics",
+      "col_consensus": "Consensus",
       "col_summary": "Summary",
       "col_graph": "Graph",
       "info_caracteristica": {
@@ -334,6 +403,31 @@
         "for": "for report"
       }
     },
+    "consenso": {
+      "cols": {
+        "operator": "Operator",
+        "result": "Result",
+        "description": "Description"
+      },
+      "operators": {
+        "abf": {
+          "name": "ABF (Average)",
+          "desc": "Average Belief Fusion: Calcula el promedio simple de las creencias de las distintas fuentes."
+        },
+        "wbf": {
+          "name": "WBF (Weighted Average)",
+          "desc": "Weighted Belief Fusion: Realiza un promedio ponderado basado en el peso o confianza de cada fuente."
+        },
+        "bcf": {
+          "name": "BCF (No Willingness)",
+          "desc": "Base Consensus Fusion: Fusión de consenso base sin disposición a comprometer la incertidumbre."
+        },
+        "ccf": {
+          "name": "CCF (Conflicts to Uncert.)",
+          "desc": "Cautious Consensus Fusion: Fusión cautelosa que convierte los conflictos entre fuentes en incertidumbre."
+        }
+      }
+    },
     "resumen_tabla": {
       "summary_view_title": "Report Summary",
       "panel": {
@@ -349,9 +443,23 @@
         "origin": "Origin",
         "relation": "Relation",
         "dest": "Destination",
+        "opinion": "Opinion",
         "element": "Element",
         "labels": "Labels (Classes)",
         "props": "Extracted Properties"
+      },
+      "options": {
+        "cierto": "Confirmed true (1.0, 0.0)",
+        "ligeramente_dudoso": "Slightly doubtful (0.8, 0.2)",
+        "dudoso": "Doubtful (0.5, 0.5)",
+        "muy_dudoso": "Very doubtful (0.2, 0.8)",
+        "completamente_inseguro": "Completely unsure (0.0, 1.0)",
+        "ligeramente_inseguro": "Slightly unsure (0.4, 0.2)",
+        "inseguro": "Unsure (0.25, 0.5)",
+        "muy_inseguro": "Very unsure (0.1, 0.8)",
+        "podria_ser_falso": "Could be false (0.0, 0.5)",
+        "posiblemente_falso": "Possibly false (0.0, 0.2)",
+        "falso_confirmado": "Confirmed false (0.0, 0.0)"
       },
       "adjust": "Adjust"
     },

@@ -8,7 +8,7 @@ import {
   getPaginationRowModel, 
   flexRender 
 } from '@tanstack/react-table';
-import { FiArrowLeft, FiSearch, FiActivity, FiList, FiX, FiLoader, FiShare2, FiLayers, FiGitCommit, FiInfo } from 'react-icons/fi';
+import { FiArrowLeft, FiSearch, FiActivity, FiList, FiX, FiLoader, FiShare2, FiLayers, FiGitCommit, FiInfo, FiBarChart2 } from 'react-icons/fi';
 
 // Importaciones para el tooltip
 import Tippy from '@tippyjs/react';
@@ -18,8 +18,6 @@ import 'tippy.js/animations/shift-away.css';
 import { useApp } from '../../AppContext';
 import './Analizador.css';
 import VisualizadorGrafo from './VisualizadorGrafo';
-
-
 
 const DataTable = ({ data, columns, title, icon: Icon }) => {
   const { t } = useApp();
@@ -95,7 +93,7 @@ const DataTable = ({ data, columns, title, icon: Icon }) => {
           </select>
         </div>
         <div className="pagination-navigation">
-          <button onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>Anterior</button>
+          <button onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>{t('common.pagination.prev')}</button>
           <span style={{ margin: '0 10px', fontSize: '0.85rem' }}>
             {t('common.pagination.page_of')} {table.getState().pagination.pageIndex + 1} {t('common.pagination.page_of2')} {table.getPageCount()}
           </span>
@@ -116,8 +114,9 @@ export default function ResultadoGrafo() {
   const [modalOpen, setModalOpen] = useState(false);
   const [loadingModal, setLoadingModal] = useState(false);
   const [datosResumen, setDatosResumen] = useState(null);
+  const [datosConsenso, setDatosConsenso] = useState(null); // Nuevo estado para datos de consenso
   const [articuloSeleccionado, setArticuloSeleccionado] = useState("");
-  const [modalView, setModalView] = useState(""); 
+  const [modalView, setModalView] = useState(""); // Puede ser "grafo", "resumen", o "consenso"
 
   const [data, setData] = useState(() => {
     const raw = sessionStorage.getItem('datos_resultado_grafo');
@@ -127,6 +126,7 @@ export default function ResultadoGrafo() {
         resultados: (parsedData.resultados_probabilidad || []).map(rel => ({
           articulo: rel[0],
           probabilidad: rel[1],
+          subjetiva: rel[3],
           incertidumbre: rel[2],
           propiedades: rel[4]
         }))
@@ -143,7 +143,6 @@ export default function ResultadoGrafo() {
     return "";
   });
 
-  // Componente Leyenda para la columna Incertidumbre
   const LeyendaIncertidumbre = () => (
     <Tippy
       theme="custom-opaque"
@@ -163,7 +162,6 @@ export default function ResultadoGrafo() {
           }}>
             {t('resultado.info_caracteristica.titulo')}
           </div>
-          
           <div style={{ marginBottom: '8px', display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
             <span style={{ color: '#28a745', fontSize: '1rem', marginTop: '1px' }}>●</span>
             <span style={{ fontSize: '0.8rem', color: '#eee', lineHeight: '1.4' }}>
@@ -171,7 +169,6 @@ export default function ResultadoGrafo() {
               {t('resultado.info_caracteristica.cuerpo_presente')}
             </span>
           </div>
-
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
             <span style={{ color: '#dc3545', fontSize: '1rem', marginTop: '1px' }}>●</span>
             <span style={{ fontSize: '0.8rem', color: '#eee', lineHeight: '1.4' }}>
@@ -196,7 +193,6 @@ export default function ResultadoGrafo() {
       }}
       onMouseEnter={(e) => e.currentTarget.style.color = '#1976d2'}
       onMouseLeave={(e) => e.currentTarget.style.color = '#666'}
-      title="" // Eliminamos title nativo para que no moleste
       >
         <FiInfo size={16} />
       </div>
@@ -209,39 +205,81 @@ export default function ResultadoGrafo() {
     setLoadingModal(true);
     setModalOpen(true);
     setDatosResumen(null);
+    setDatosConsenso(null);
 
     try {
       const formData = new FormData();
       formData.append("root_name", nombreAtestado); 
       formData.append("article", articuloOriginal.replace(/ns0__/g, ''));
       
-      const response = await axios.post("http://localhost:8000/recuperarTuplasGrafo/", formData);
-      if (response.data.status === "ok") {
-        const parsedData = response.data;
-        const relacionesFormateadas = (parsedData.relaciones || []).map(rel => ({
-          referencia: rel[0],
-          origen: rel[1],
-          relacion: rel[2],
-          destino: rel[3],
-          tipo: rel[4],
-          texto_ref: rel[5]
-        }));
+      // Bifurcación: Si es consenso, llamamos a un endpoint distinto
+      if (tipoVista === 'consenso') {
+ 
+        /* ==========================================
+           1. COMENTA LA LLAMADA REAL AL BACKEND
+           ========================================== */
+        // TODO: Reemplazar con la URL final de tu endpoint
+        // const response = await axios.post("http://localhost:8000/recuperarConsenso/", formData);
+        
+        // if (response.data.status === "ok") {
+        //   // Mapeamos los datos para la tabla asumiendo que vienen las 4 variables
+        //   const consData = [
+        //     { opId: 'abf', result: response.data.abf },
+        //     { opId: 'wbf', result: response.data.wbf },
+        //     { opId: 'bcf', result: response.data.bcf },
+        //     { opId: 'ccf', result: response.data.ccf }
+        //   ];
+        //   setDatosConsenso(consData);
+        // } else {
+        //   alert("El servidor no devolvió datos válidos para consenso");
+        //   setModalOpen(false);
+        // }
 
-        const nodosFormateados = (parsedData.nodos || []).map(nodo => ({
-          nombre: nodo[0],
-          etiquetas: nodo[1],
-          propiedades: nodo[2]
-        }));
-        setDatosResumen({
-          relaciones: relacionesFormateadas,
-          nodos: nodosFormateados
-        });
+        /* ==========================================
+           2. AÑADE ESTOS VALORES POR DEFECTO A 0
+           ========================================== */
+        const mockConsenso = [
+          { opId: 'abf', result: 0 },
+          { opId: 'wbf', result: 0 },
+          { opId: 'bcf', result: 0 },
+          { opId: 'ccf', result: 0 }
+        ];
+        // Simulamos un pequeño retardo para que se vea el spinner de carga (opcional)
+        setTimeout(() => {
+          setDatosConsenso(mockConsenso);
+        }, 300);
+
       } else {
-        alert("El servidor no devolvió datos válidos");
-        setModalOpen(false);
+        // Flujo normal para resumen y grafo
+        const response = await axios.post("http://localhost:8000/recuperarTuplasGrafo/", formData);
+        if (response.data.status === "ok") {
+          const parsedData = response.data;
+          const relacionesFormateadas = (parsedData.relaciones || []).map(rel => ({
+            referencia: rel[0],
+            origen: rel[1],
+            relacion: rel[2],
+            destino: rel[3],
+            tipo: rel[4],
+            texto_ref: rel[5]
+          }));
+
+          const nodosFormateados = (parsedData.nodos || []).map(nodo => ({
+            nombre: nodo[0],
+            etiquetas: nodo[1],
+            propiedades: nodo[2]
+          }));
+          
+          setDatosResumen({
+            relaciones: relacionesFormateadas,
+            nodos: nodosFormateados
+          });
+        } else {
+          alert("El servidor no devolvió datos válidos");
+          setModalOpen(false);
+        }
       }
     } catch (err) {
-      console.error("Error al obtener resumen:", err);
+      console.error("Error al obtener datos:", err);
       alert("Error de conexión");
       setModalOpen(false);
     } finally {
@@ -270,10 +308,7 @@ export default function ResultadoGrafo() {
       cell: (info) => {
           const valor = info.getValue();
           const textoReferencia = info.row.original.texto_ref; 
-
-          if (!valor || valor.toString().toLowerCase() === 'none' || valor.toString().trim() === '') {
-              return null; 
-          }
+          if (!valor || valor.toString().toLowerCase() === 'none' || valor.toString().trim() === '') return null; 
 
           return (
               <div className="ref-circle-container">
@@ -302,25 +337,42 @@ export default function ResultadoGrafo() {
       cell: info => {
         const tipo = info.getValue()?.toString().toLowerCase().trim();
         let color = 'black'; 
-
         if (tipo === 'necessary') color = '#28a745';      
         else if (tipo === 'surplus') color = '#e67e22';   
         else if (tipo === 'created') color = '#dc3545';   
 
-        return (
-          <span style={{ color: color, fontWeight: '600' }}>
-            {info.getValue()}
-          </span>
-        );
+        return <span style={{ color: color, fontWeight: '600' }}>{info.getValue()}</span>;
       }
     },
-  ], []);
+  ], [t]);
 
   const colNodos = useMemo(() => [
       { header: t('grafo.cols.element'), accessorKey: 'nombre', cell: info => <strong>{info.getValue()}</strong> },
       { header: t('grafo.cols.labels'), accessorKey: 'etiquetas' },
       { header: t('grafo.cols.props'), accessorKey: 'propiedades', cell: info => <span style={{ fontSize: '0.8rem', color: '#666' }}>{info.getValue()}</span> },
-    ], []);
+  ], [t]);
+
+  // Nuevas columnas para la tabla de Consenso
+  const colConsenso = useMemo(() => [
+    { 
+      header: t('consenso.cols.operator'), 
+      accessorKey: 'opId', 
+      cell: info => <strong>{t(`consenso.operators.${info.getValue()}.name`)}</strong> 
+    },
+    { 
+      header: t('consenso.cols.result'), 
+      accessorKey: 'result', 
+      cell: info => {
+        const val = info.getValue();
+        return val !== undefined ? `${(parseFloat(val) * 100).toFixed(2)}%` : '-';
+      }
+    },
+    { 
+      header: t('consenso.cols.description'), 
+      accessorKey: 'opId', 
+      cell: info => t(`consenso.operators.${info.getValue()}.desc`) 
+    }
+  ], [t]);
 
   const colResultados = useMemo(() => [
     { 
@@ -332,6 +384,12 @@ export default function ResultadoGrafo() {
     { 
       header: t('resultado.col_prob'), 
       accessorKey: 'probabilidad',
+      meta: { headerClass: 'col-porcentaje', cellClass: 'col-porcentaje' },
+      cell: info => `${(parseFloat(info.getValue()) * 100).toFixed(2)}%`
+    },
+    { 
+      header: t('resultado.col_sub'), 
+      accessorKey: 'subjetiva',
       meta: { headerClass: 'col-porcentaje', cellClass: 'col-porcentaje' },
       cell: info => `${(parseFloat(info.getValue()) * 100).toFixed(2)}%`
     },
@@ -368,6 +426,22 @@ export default function ResultadoGrafo() {
       }
     },
     {
+      header: t('resultado.col_consensus'),
+      id: 'btn-consenso',
+      meta: { headerClass: 'col-centro', cellClass: 'col-centro' },
+      cell: info => (
+        <button 
+          className="btn-resumen-tabla" 
+          title="Ver consenso" 
+          onClick={() => abrirModal(info.row.original.articulo, 'consenso')} 
+        >
+          {loadingModal && articuloSeleccionado === info.row.original.articulo.replace(/ns0__/g, '') && modalView === 'consenso' ? 
+            <FiLoader className="spinner-icon" /> : <FiBarChart2 />
+          }
+        </button>
+      )
+    },
+    {
       header: t('resultado.col_summary'),
       id: 'btn-resumen',
       meta: { headerClass: 'col-centro', cellClass: 'col-centro' },
@@ -377,7 +451,7 @@ export default function ResultadoGrafo() {
           title="Ver tabla de resumen" 
           onClick={() => abrirModal(info.row.original.articulo, 'resumen')} 
         >
-          {loadingModal && articuloSeleccionado === info.row.original.articulo.replace(/ns0__/g, '') ? 
+          {loadingModal && articuloSeleccionado === info.row.original.articulo.replace(/ns0__/g, '') && modalView === 'resumen' ? 
             <FiLoader className="spinner-icon" /> : <FiList />
           }
         </button>
@@ -387,12 +461,23 @@ export default function ResultadoGrafo() {
       header: t('resultado.col_graph'),
       id: 'btn-grafo',
       cell: info => (
-        <button className="btn-resumen-tabla" onClick={() => abrirModal(info.row.original.articulo, 'grafo')}>
-          <FiGitCommit />
+        <button 
+          className="btn-resumen-tabla" 
+          onClick={() => abrirModal(info.row.original.articulo, 'grafo')}
+        >
+          {loadingModal && articuloSeleccionado === info.row.original.articulo.replace(/ns0__/g, '') && modalView === 'grafo' ? 
+            <FiLoader className="spinner-icon" /> : <FiGitCommit />
+          }
         </button>
       )
     }
-  ], [loadingModal, articuloSeleccionado, t]);
+  ], [loadingModal, articuloSeleccionado, modalView, t]);
+
+  const getModalTitle = () => {
+    if (modalView === 'grafo') return <><FiGitCommit /> {t('resultado.modal.graph_title')}</>;
+    if (modalView === 'consenso') return <><FiBarChart2 /> {t('resultado.modal.consensus_title')}</>;
+    return <><FiList /> {t('resultado.modal.summary_title')}</>;
+  };
 
   return (
     <div className="atestados-wrapper full-width">
@@ -418,8 +503,7 @@ export default function ResultadoGrafo() {
           <div className="modal-container">
             <div className="modal-header">
               <h2>
-                {modalView === 'grafo' ? <FiGitCommit /> : <FiList />} 
-                {modalView === 'grafo' ? t('resultado.modal.graph_title') : t('resultado.modal.summary_title')} 
+                {getModalTitle()}
                 <span style={{color: '#1976d2'}}>{articuloSeleccionado} {t('resultado.modal.for')} '{nombreAtestado}'</span>
               </h2>
               <button className="modal-close" onClick={() => setModalOpen(false)}><FiX /></button>
@@ -428,13 +512,18 @@ export default function ResultadoGrafo() {
             <div className="modal-body">
               {loadingModal ? (
                 <div className="modal-loader"><div className="spinner" /><p>{t('common.loading')}</p></div>
-              ) : datosResumen ? (
+              ) : (
                 <div className="fade-in" style={{ flex: 1, display: 'flex' }}>
-                  {modalView === 'grafo' ? (
+                  
+                  {/* VISTA GRAFO */}
+                  {modalView === 'grafo' && datosResumen && (
                     <div className="canvas-container-modal">
                       <VisualizadorGrafo data={datosResumen} />
                     </div>
-                  ) : (
+                  )}
+
+                  {/* VISTA RESUMEN (Tablas de relaciones y nodos) */}
+                  {modalView === 'resumen' && datosResumen && (
                     <div className="full-width-tables" style={{ display: 'flex', flexDirection: 'column', gap: '5px', width: '100%' }}>
                       <DataTable 
                         title={t('resultado.modal.ontology_rel')}
@@ -450,11 +539,26 @@ export default function ResultadoGrafo() {
                       />
                     </div>
                   )}
+
+                  {/* VISTA CONSENSO */}
+                  {modalView === 'consenso' && datosConsenso && (
+                    <div className="full-width-tables" style={{ width: '100%' }}>
+                      <DataTable 
+                        title={t('resultado.col_consensus')}
+                        data={datosConsenso} 
+                        columns={colConsenso} 
+                        icon={FiBarChart2} 
+                      />
+                    </div>
+                  )}
+
                 </div>
-              ) : null}
+              )}
             </div>
             <div className="modal-footer">
-              <button className="btn-cerrar-modal" onClick={() => setModalOpen(false)}>Cerrar Ventana</button>
+              <button className="btn-cerrar-modal" onClick={() => setModalOpen(false)}>
+                {t('common.close')}
+              </button>
             </div>
           </div>
         </div>

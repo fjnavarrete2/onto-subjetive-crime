@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   useReactTable, 
@@ -9,7 +9,6 @@ import {
 } from '@tanstack/react-table';
 import { FiArrowLeft, FiSearch, FiLayers, FiShare2 } from 'react-icons/fi';
 
-// IMPORTACIONES PARA EL TOOLTIP
 import Tippy from '@tippyjs/react';
 import 'tippy.js/dist/tippy.css';
 import 'tippy.js/animations/shift-away.css';
@@ -18,7 +17,6 @@ import './Analizador.css';
 import VisualizadorGrafo from './VisualizadorGrafo';
 import { useApp } from '../../AppContext';
 
-// Componente de Tabla Genérico para reutilizar
 const DataTable = ({ data, columns, title, icon: Icon }) => {
   const { t } = useApp();
   const [globalFilter, setGlobalFilter] = useState('');
@@ -124,13 +122,28 @@ export default function ResumenGrafo() {
       const parsedData = JSON.parse(raw);
       
       const relacionesFormateadas = (parsedData.relaciones || []).map(rel => ({
-            referencia: rel[0],
-            origen: rel[1],
-            relacion: rel[2],
-            destino: rel[3],
-            texto_ref: rel[4],
-            tipo: rel[5],
-          }));
+        referencia: rel[0],
+        origen: rel[1],
+        relacion: rel[2],
+        destino: rel[3],
+        tipo:  rel[4],
+        // Carga de la opinión técnica existente desde el array (por defecto rel[6] o cadena vacía)
+        opinion_tecnico: rel[5] || '',
+        texto_ref: rel[6]
+        
+         
+      }));
+
+      // // Imprime el array completo mapeado
+      // console.log('Relaciones y Opiniones Técnicas cargadas:', relacionesFormateadas);
+
+      // // Opcional: si quieres ver solo la relación y la opinión limpia en tabla por consola
+      // console.table(relacionesFormateadas.map(r => ({
+      //   Origen: r.origen,
+      //   Relacion: r.relacion,
+      //   Destino: r.destino,
+      //   Opinion: r.opinion_tecnico || 'Sin opinión'
+      // })));
 
       const nodosFormateados = (parsedData.nodos || []).map(nodo => ({
         nombre: nodo[0],
@@ -143,10 +156,38 @@ export default function ResumenGrafo() {
         relaciones: relacionesFormateadas,
         nodos: nodosFormateados
       });
+
     }
   }, []);
 
-  // FUNCIÓN AUXILIAR PARA RENDERIZAR LAS LÍNEAS SEPARADAS POR |
+  // EVENTO DE CAMBIO DE OPINIÓN TÉCNICA (PERFILADO PARA BACKEND)
+  const handleOpinionChange = useCallback((relacionRow, nuevaOpinion) => {
+    // 1. Actualización inmediata del estado UI
+    setData(prevData => ({
+      ...prevData,
+      relaciones: prevData.relaciones.map(item => 
+        // Comprobar la tupla exacta para actualizar su opinión
+        (item.origen === relacionRow.origen && 
+         item.relacion === relacionRow.relacion && 
+         item.destino === relacionRow.destino)
+          ? { ...item, opinion_tecnico: nuevaOpinion }
+          : item
+      )
+    }));
+
+    // 2. Traza y stub para conexión con Backoffice
+    console.log("-> Cambio de Opinión registrado:", {
+      atestado: nombreAtestado,
+      origen: relacionRow.origen,
+      relacion: relacionRow.relacion,
+      destino: relacionRow.destino,
+      nuevaOpinion: nuevaOpinion
+    });
+
+    // TODO: Invocar la función/API del backoffice enviando la asignatura
+    // guardarOpinionBackoffice({ atestado: nombreAtestado, relacion: relacionRow, opinion: nuevaOpinion });
+  }, [nombreAtestado]);
+
   const renderMultiLineTooltip = (texto) => {
     if (!texto) return null;
     const frases = texto.split('|');
@@ -158,7 +199,7 @@ export default function ResumenGrafo() {
             marginBottom: index === frases.length - 1 ? 0 : '8px',
             fontSize: '0.8rem',
             lineHeight: '1.4',
-            borderLeft: '2px solid #1976d2', // Pequeño detalle visual azul
+            borderLeft: '2px solid #1976d2',
             paddingLeft: '8px'
           }}>
             {frase.trim()}
@@ -170,38 +211,67 @@ export default function ResumenGrafo() {
 
   const colRelaciones = useMemo(() => [
     { 
-          header: t('grafo.cols.ref'), 
-          accessorKey: 'referencia', 
-          cell: (info) => {
-              const valor = info.getValue();
-              const textoReferencia = info.row.original.texto_ref;
+      header: t('grafo.cols.ref'), 
+      accessorKey: 'referencia', 
+      cell: (info) => {
+        const valor = info.getValue();
+        const textoReferencia = info.row.original.texto_ref;
 
-              if (!valor || valor.toString().toLowerCase() === 'none' || valor.toString().trim() === '') {
-                  return null;
-              }
+        if (!valor || valor.toString().toLowerCase() === 'none' || valor.toString().trim() === '') {
+          return null;
+        }
 
-              return (
-                  <div className="ref-circle-container">
-                      <Tippy 
-                        content={renderMultiLineTooltip(textoReferencia)} 
-                        theme="custom-opaque" 
-                        animation="shift-away"
-                        allowHTML={true}
-                        maxWidth={400}
-                        interactive={true}
-                      >
-                        <span className="ref-circle-badge" style={{ cursor: 'pointer' }}>
-                            {valor}
-                        </span>
-                      </Tippy>
-                  </div>
-              );
-          }
-      },
+        return (
+          <div className="ref-circle-container">
+            <Tippy 
+              content={renderMultiLineTooltip(textoReferencia)} 
+              theme="custom-opaque" 
+              animation="shift-away"
+              allowHTML={true}
+              maxWidth={400}
+              interactive={true}
+            >
+              <span className="ref-circle-badge" style={{ cursor: 'pointer' }}>
+                {valor}
+              </span>
+            </Tippy>
+          </div>
+        );
+      }
+    },
     { header: t('grafo.cols.origin'), accessorKey: 'origen' },
     { header: t('grafo.cols.relation'), accessorKey: 'relacion', cell: info => <span className="badge-rel">{info.getValue()?.replace(/ns0__/g, '')}</span> },
     { header: t('grafo.cols.dest'), accessorKey: 'destino' },
-  ], [t]);
+    {
+      header: t('grafo.cols.opinion') || 'Opinión Técnico',
+      accessorKey: 'opinion_tecnico',
+      cell: (info) => {
+        const valorActual = info.getValue() || '';
+        const rowData = info.row.original;
+
+        return (
+          <select
+            value={valorActual}
+            onChange={(e) => handleOpinionChange(rowData, e.target.value)}
+            className="select-pagination"
+            style={{ padding: '4px 8px', fontSize: '0.85rem' }}
+          >
+            <option value="!">! - {t('grafo.options.cierto')}</option>
+            <option value="~">~ - {t('grafo.options.ligeramente_dudoso')}</option>
+            <option value="?">? - {t('grafo.options.dudoso')}</option>
+            <option value="??">??- {t('grafo.options.muy_dudoso')}</option>
+            <option value="???">??? - {t('grafo.options.completamente_inseguro')}</option>
+            <option value="X~">X~ - {t('grafo.options.ligeramente_inseguro') }</option>
+            <option value="X?">X? - {t('grafo.options.inseguro')}</option>
+            <option value="X??">X?? - {t('grafo.options.muy_inseguro')}</option>
+            <option value="F?">F? - {t('grafo.options.podria_ser_falso')}</option>
+            <option value="F~">F~ - {t('grafo.options.posiblemente_falso')}</option>
+            <option value="F!">F! - {t('grafo.options.falso_confirmado"')}</option>
+          </select>
+        );
+      }
+    }
+  ], [t, handleOpinionChange]);
 
   const colNodos = useMemo(() => [
     { header: t('grafo.cols.element'), accessorKey: 'nombre', cell: info => <strong>{info.getValue()}</strong> },
@@ -210,35 +280,35 @@ export default function ResumenGrafo() {
   ], [t]);
 
   return (
-  <div className="atestados-wrapper full-width">
-    <div className="header-view">
-      <button className="btn archivo-btn" onClick={() => navigate('/analizador')}>
-        <FiArrowLeft /> {t('common.back')}
-      </button>
-      <h1>{t('resumen_tabla.summary_view_title')} {nombreAtestado ? `'${nombreAtestado}'` : ''}</h1>
-    </div>
-
-    <div className="resumen-container-vertical" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      
-      <div style={{ width: '100%', height: '500px', background: '#fff', borderRadius: '8px', border: '1px solid #ddd', overflow: 'hidden' }}>
-        <VisualizadorGrafo data={data} />
+    <div className="atestados-wrapper full-width">
+      <div className="header-view">
+        <button className="btn archivo-btn" onClick={() => navigate('/analizador')}>
+          <FiArrowLeft /> {t('common.back')}
+        </button>
+        <h1>{t('resumen_tabla.summary_view_title')} {nombreAtestado ? `'${nombreAtestado}'` : ''}</h1>
       </div>
 
-      <DataTable 
-        title={t('resumen_tabla.panel.rows.summary')}
-        data={data.relaciones} 
-        columns={colRelaciones} 
-        icon={FiShare2} 
-      />
+      <div className="resumen-container-vertical" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        
+        <div style={{ width: '100%', height: '500px', background: '#fff', borderRadius: '8px', border: '1px solid #ddd', overflow: 'hidden' }}>
+          <VisualizadorGrafo data={data} />
+        </div>
 
-      <DataTable 
-        title={t('resumen_tabla.panel.rows.nodes')}
-        data={data.nodos} 
-        columns={colNodos} 
-        icon={FiLayers} 
-      />
-      
+        <DataTable 
+          title={t('resumen_tabla.panel.rows.summary')}
+          data={data.relaciones} 
+          columns={colRelaciones} 
+          icon={FiShare2} 
+        />
+
+        <DataTable 
+          title={t('resumen_tabla.panel.rows.nodes')}
+          data={data.nodos} 
+          columns={colNodos} 
+          icon={FiLayers} 
+        />
+        
+      </div>
     </div>
-  </div>
-);
+  );
 }

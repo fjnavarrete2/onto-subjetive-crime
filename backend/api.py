@@ -1338,9 +1338,46 @@ def generar_documento_html_azul(texto_contenido: str, article: str) -> str:
 
 from fastapi.responses import HTMLResponse
 
+# @app.post("/recuperarTuplasGrafo/")
+# # async def recuperar_tuplas_grafo(article: Optional[str] = Query(None)): 
+# async def recuperar_tuplas_grafo(root_name: str = Form(...), article: str = Form(...)):
+#     """
+#     Recupera relaciones (3 o 4 campos) y nodos del grafo.
+#     Invocado con /recuperarTuplasGrafo/?article=NombreArticulo o sin parámetros para None.
+#     """
+#     try:
+#         # Normalizar el valor de article
+#         print (f"ℹ️ recuperarTuplasGrafo")
+#         art_param = None if (article is None or article == "None") else article
+#         name = clean_uri(root_name)
+#         print (f"ℹ️ article: {article} art_param: {art_param}")
+
+#         # 1. Invocar las funciones solicitadas
+#         relaciones = neo4j_client.recuperar_relaciones(name, art_param)
+#         print (f"✅ Recuperando relaciones: {relaciones}")
+#         elementos = neo4j_client.recuperar_nodos(name,  art_param)
+#         print (f"✅ Recuperando nodos: {elementos}")
+
+#         # 2. Generar el HTML con la lógica de columnas dinámica
+#         html_content = generar_documento_tablas_azul(relaciones, elementos, art_param)
+#         print (f"✅ HTML generado")
+
+#         return {
+#             "status": "ok", 
+#             "name": name,
+#             "relaciones_encontradas": len(relaciones),
+#             "nodos_encontrados": len(elementos),
+#             "relaciones": relaciones,
+#             "nodos" : elementos
+#         }
+
+#     except Exception as e:
+#         print(f"Error en recuperarTuplasGrafo: {e}")
+#         raise HTTPException(status_code=500, detail=str(e))
+
 @app.post("/recuperarTuplasGrafo/")
 # async def recuperar_tuplas_grafo(article: Optional[str] = Query(None)): 
-async def recuperar_tuplas_grafo(root_name: str = Form(...), article: str = Form(...)):
+async def recuperar_tuplas_grafo(root_name: str = Form(...), article: str = Form(...), user_name: str = Form(...)):
     """
     Recupera relaciones (3 o 4 campos) y nodos del grafo.
     Invocado con /recuperarTuplasGrafo/?article=NombreArticulo o sin parámetros para None.
@@ -1350,12 +1387,13 @@ async def recuperar_tuplas_grafo(root_name: str = Form(...), article: str = Form
         print (f"ℹ️ recuperarTuplasGrafo")
         art_param = None if (article is None or article == "None") else article
         name = clean_uri(root_name)
-        print (f"ℹ️ article: {article} art_param: {art_param}")
+        user = clean_uri(user_name)
+        print (f"ℹ️ user: {user} article: {article} art_param: {art_param}")
 
         # 1. Invocar las funciones solicitadas
-        relaciones = neo4j_client.recuperar_relaciones(name, art_param)
+        relaciones = neo4j_client.recuperar_relaciones(name, art_param, user)
         print (f"✅ Recuperando relaciones: {relaciones}")
-        elementos = neo4j_client.recuperar_nodos(name,  art_param)
+        elementos = neo4j_client.recuperar_nodos(name,  art_param, user)
         print (f"✅ Recuperando nodos: {elementos}")
 
         # 2. Generar el HTML con la lógica de columnas dinámica

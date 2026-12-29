@@ -24,7 +24,7 @@ const StatusBadge = ({ status }) => {
 export default function Analizador() {
   const [error, setError] = useState(null);
   const [popupTexto, setPopupTexto] = useState(null);
-  const {t, file, setFile, actionStatus, setActionStatus,debugJson, setDebugJson } = useApp();
+  const {t, file, setFile, actionStatus, setActionStatus,debugJson, setDebugJson, userName } = useApp();
   
 
   const imageRef = useRef(null);
@@ -157,7 +157,9 @@ const descargarReferencias = async () => {
       const data = new FormData();
       data.append("root_name", file.name.split('.').slice(0, -1).join('.'));
       data.append("article", "None");
-
+      data.append("user_name", userName);
+      // console.log("file: " + file)
+      // console.log("userName: " + userName); 
       const response = await axios.post("http://localhost:8000/recuperarTuplasGrafo/", data);
 
       const info = response.data;

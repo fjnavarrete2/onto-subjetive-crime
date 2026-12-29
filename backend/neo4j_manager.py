@@ -393,7 +393,7 @@ class Neo4jManager:
 
             return lista_tuplas  
     
-    def recuperar_relaciones(self, name: str, article: str | None) -> list[tuple]:
+    def recuperar_relaciones(self, name: str, article: str | None, user: str) -> list[tuple]:
         """Recupera relaciones y las devuelve como una lista de tuplas."""
         
         print(f"\t✔ Recuperando relaciones del artículo: {article}")
@@ -412,7 +412,8 @@ class Neo4jManager:
                 endNode(rel).name AS nombre_destino,
                 rel.typeReportRelation AS tipo,
                 rel.ns0__referencia AS texto_referencia,
-                id(rel) AS rel_id
+                id(rel) AS rel_id,
+                ontology.util.getOPinion (rel, '{user}') as opinion
             ORDER BY nombre_origen, tipo_relacion, nombre_destino
 
             // 2. Agrupamos toda la lista ya ordenada
@@ -422,7 +423,8 @@ class Neo4jManager:
                 destino: nombre_destino, 
                 tipo: tipo,
                 texto_referencia: texto_referencia,
-                rel_id: rel_id
+                rel_id: rel_id,
+                opinion: opinion
             }}) AS listaOrdenada
 
             // 3. Creamos una sub-lista que SOLO contiene los elementos con texto_referencia
@@ -441,6 +443,7 @@ class Neo4jManager:
                 fila.rel AS relacion,
                 fila.destino AS destino,
                 fila.tipo AS tipo,
+                fila.opinion AS opinion,
                 fila.texto_referencia AS texto_referencia
             """
         else:
@@ -458,7 +461,8 @@ class Neo4jManager:
                 endNode(rel).name AS nombre_destino,
                 rel.typeReportRelation AS tipo,
                 rel.ns0__referencia AS texto_referencia,
-                id(rel) AS rel_id
+                id(rel) AS rel_id,
+                ontology.util.getOPinion (rel, '{user}') as opinion
             ORDER BY nombre_origen, tipo_relacion, nombre_destino
 
             // 2. Agrupamos toda la lista ya ordenada
@@ -468,7 +472,8 @@ class Neo4jManager:
                 destino: nombre_destino, 
                 tipo: tipo,
                 texto_referencia: texto_referencia,
-                rel_id: rel_id
+                rel_id: rel_id,
+                opinion: opinion
             }}) AS listaOrdenada
 
             // 3. Creamos una sub-lista que SOLO contiene los elementos con texto_referencia
@@ -487,6 +492,7 @@ class Neo4jManager:
                 fila.rel AS relacion,
                 fila.destino AS destino,
                 fila.tipo AS tipo,
+                fila.opinion AS opinion,
                 fila.texto_referencia AS texto_referencia
             """
 
@@ -501,7 +507,8 @@ class Neo4jManager:
                     record["relacion"], 
                     record["destino"], 
                     record["tipo"],
-                    record["texto_referencia"]) 
+                    record["texto_referencia"],
+                    record["opinion"]) 
                     for record in result
                 ]
             else:
@@ -510,13 +517,14 @@ class Neo4jManager:
                     record["origen"], 
                     record["relacion"], 
                     record["destino"],
-                    record["texto_referencia"]) 
+                    record["texto_referencia"],
+                    record["opinion"]) 
                     for record in result
                 ]
 
             return lista_tuplas        
 
-    def recuperar_nodos(self, name: str, article: str | None) -> list[tuple]:
+    def recuperar_nodos(self, name: str, article: str | None, user: str) -> list[tuple]:
         """Recupera nodos y las devuelve como una lista de tuplas."""    
         print(f"\t✔ Recuperando nodos del artículo: {article}")
 
@@ -538,7 +546,8 @@ class Neo4jManager:
                 apoc.text.join(etiquetasFinales, ", ") AS tipos,
                 apoc.text.join([k IN keys(n) WHERE k <> 'name' | 
                     replace(k, 'ns0__', '') + ": " + toString(n[k])
-                ], " | ") AS propiedades
+                ], " | ") AS propiedades,
+                ontology.util.getOPinion (rel, '{user}') as opinion
             """
         else:
             query = f"""
@@ -559,22 +568,101 @@ class Neo4jManager:
                 apoc.text.join(etiquetasFinales, ", ") AS tipos,
                 apoc.text.join([k IN keys(n) WHERE k <> 'name' | 
                     replace(k, 'ns0__', '') + ": " + toString(n[k])
-                ], " | ") AS propiedades
+                ], " | ") AS propiedades,
+                ontology.util.getNodeOpinion (n, '{user}') as opinion
             """
 
+        print(f"\t✔ query: {query}")
         with self.driver.session() as session:
-            print(f"\t✔ query: {query}")
             result = session.run(query)
 
             # Convertimos cada registro en una tupla y los metemos en una lista 
             lista_tuplas = [
                 (record["elemento"], 
                 record["tipos"], 
-                record["propiedades"]) 
+                record["propiedades"],
+                record["opinion"])  
                 for record in result
             ]
 
             return lista_tuplas  
+
+
+    def salvar_opinion_relaciones(self, name: str, origen: str, relacion: str, destino: str, belief:str, uncertainty: str, user: str) -> list[tuple]:
+            """Salva la opinión de un usuario en una relación."""
+            
+            print(f"\t✔ Guardando opiniones de la relación del artículo: {origen}-{relacion}-{destino}")
+    
+            query = f"""
+            MATCH  (n1:ns0__Report {name:'{name}'})-[r1:{relacion}]-(n2:ns0__ActWithIntimidationOrViolence {name:'LesionBrazo'})
+CALL ontology.util.assignOpinion2(r1, 'PN', '', '???')
+YIELD relations
+RETURN relations;
+            
+
+            MATCH (rootA {{name: '{name}'}})
+            WHERE rootA.article IS NULL
+            CALL apoc.path.subgraphAll(rootA, {{relationshipFilter:'<|>'}})
+            YIELD relationships
+
+            // 1. Extraemos los datos y mantenemos el ID de la relación para asegurar unicidad
+            UNWIND relationships AS rel
+            WITH 
+                startNode(rel).name AS nombre_origen,
+                type(rel) AS tipo_relacion,
+                endNode(rel).name AS nombre_destino,
+                rel.typeReportRelation AS tipo,
+                rel.ns0__referencia AS texto_referencia,
+                id(rel) AS rel_id,
+                ontology.util.getOPinion (rel, '{user}') as opinion
+            ORDER BY nombre_origen, tipo_relacion, nombre_destino
+
+            // 2. Agrupamos toda la lista ya ordenada
+            WITH collect({{
+                origen: nombre_origen, 
+                rel: tipo_relacion, 
+                destino: nombre_destino, 
+                tipo: tipo,
+                texto_referencia: texto_referencia,
+                rel_id: rel_id,
+                opinion: opinion
+            }}) AS listaOrdenada
+
+            // 3. Creamos una sub-lista que SOLO contiene los elementos con texto_referencia
+            WITH listaOrdenada, 
+                [x IN listaOrdenada WHERE x.texto_referencia IS NOT NULL] AS listaSoloConTexto
+
+            // 4. Desenrollamos la lista completa y calculamos el índice condicionalmente
+            UNWIND listaOrdenada AS fila
+            RETURN 
+                CASE 
+                    WHEN fila.texto_referencia IS NOT NULL 
+                    THEN apoc.coll.indexOf(listaSoloConTexto, fila) + 1 
+                    ELSE null 
+                END AS referencia,
+                fila.origen AS origen,
+                fila.rel AS relacion,
+                fila.destino AS destino,
+                fila.tipo AS tipo,
+                fila.opinion AS opinion,
+                fila.texto_referencia AS texto_referencia
+            """
+    
+            with self.driver.session() as session:
+                print(f"\t✔ query: {query}")
+                result = session.run(query)
+                # Convertimos cada registro en una tupla y los metemos en una lista
+                lista_tuplas = [
+                    (record["referencia"],
+                    record["origen"], 
+                    record["relacion"], 
+                    record["destino"],
+                    record["texto_referencia"],
+                    record["opinion"]) 
+                    for record in result
+                ]
+    
+                return lista_tuplas    
 
 # Instancia única para ser importada
 neo4j_client = Neo4jManager()
