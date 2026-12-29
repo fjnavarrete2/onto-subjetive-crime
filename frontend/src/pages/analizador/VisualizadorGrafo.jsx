@@ -35,7 +35,7 @@ const VisualizadorGrafo = ({ data }) => {
     //   fgRef.current.d3Force('center').strength(0.05);
       
       // Forzamos el centro exacto basado en las dimensiones del canvas
-      fgRef.current.d3Force('center', window.d3?.forceCenter(graphWidth / 2, graphHeight / 2));
+      fgRef.current.d3Force('center', window.d3?.forceCenter(dimensions.width / 2, dimensions.height / 2));
       
       // Añadimos colisión para evitar solapamientos
       fgRef.current.d3Force('collide', window.d3?.forceCollide(35));
@@ -82,6 +82,14 @@ const VisualizadorGrafo = ({ data }) => {
     if (t === 'surplus') return '#ff9800';   // Naranja
     if (t === 'created') return '#FF0000';   // Rojo
     return '#808080'; // Color por defecto (el lila que tenías)
+  };
+
+  // Patrón de línea según el tipo de relación
+  const getDashPorTipo = (tipo) => {
+    const t = tipo?.toString().toLowerCase().trim();
+    if (t === 'surplus') return [6, 3];   // Rayas discontinuas
+    if (t === 'created') return [1, 3];   // Puntos
+    return null;                          // Continua (necessary y resto)
   };
 
   const handleZoom = (transform) => {
@@ -170,7 +178,10 @@ const VisualizadorGrafo = ({ data }) => {
         
         // Aplicamos el color a la flecha
         linkDirectionalArrowColor={link => getColorPorTipo(link.tipo)}
-
+        
+        // Aplicamos el patrón de línea (discontinua / punteada)
+        linkLineDash={link => getDashPorTipo(link.tipo)}
+        linkWidth={1.5}
 
         linkCanvasObject={(link, ctx, globalScale) => {
           const label = link.label;
