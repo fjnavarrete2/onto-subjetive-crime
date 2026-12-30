@@ -16,6 +16,9 @@ import 'tippy.js/animations/shift-away.css';
 import './Analizador.css';
 import VisualizadorGrafo from './VisualizadorGrafo';
 import { useApp } from '../../AppContext';
+import axios from 'axios';
+import { API_URL } from '../../config';
+import { describirError } from '../../errores';
 
 const DataTable = ({ data, columns, title, icon: Icon }) => {
   const { t } = useApp();
@@ -110,9 +113,42 @@ const DataTable = ({ data, columns, title, icon: Icon }) => {
 };
 
 
+// Simbolos de opinion admitidos por ontology.util: el primer caracter es la
+// creencia (T implicita si se omite, X indeterminada, F falsa) y el resto la
+// incertidumbre (! ~ ? ?? ???). Mientras el revisor no opine, lo que afirma el
+// sistema se da por cierto, de ahi que '!' sea el valor mostrado por defecto.
+const OPCIONES_OPINION = [
+  ['!',   'cierto'],
+  ['~',   'ligeramente_dudoso'],
+  ['?',   'dudoso'],
+  ['??',  'muy_dudoso'],
+  ['???', 'completamente_inseguro'],
+  ['X~',  'ligeramente_inseguro'],
+  ['X?',  'inseguro'],
+  ['X??', 'muy_inseguro'],
+  ['F?',  'podria_ser_falso'],
+  ['F~',  'posiblemente_falso'],
+  ['F!',  'falso_confirmado'],
+];
+
+const SelectorOpinion = ({ valor, onChange, t }) => (
+  <select
+    value={valor || '!'}
+    onChange={(e) => onChange(e.target.value)}
+    className="select-pagination"
+    style={{ padding: '4px 8px', fontSize: '0.85rem' }}
+  >
+    {OPCIONES_OPINION.map(([simbolo, clave]) => (
+      <option key={simbolo} value={simbolo}>
+        {simbolo} - {t(`grafo.options.${clave}`)}
+      </option>
+    ))}
+  </select>
+);
+
 export default function ResumenGrafo() {
   const navigate = useNavigate();
-  const { t } = useApp();
+  const { t, userName } = useApp();
   const [data, setData] = useState({ nodos: [], relaciones: [] });
   const [nombreAtestado, setNombreAtestado] = useState("");
 
@@ -127,9 +163,10 @@ export default function ResumenGrafo() {
         relacion: rel[2],
         destino: rel[3],
         tipo:  rel[4],
-        // Carga de la opinión técnica existente desde el array (por defecto rel[6] o cadena vacía)
-        opinion_tecnico: rel[5] || '',
-        texto_ref: rel[6]
+        // Tupla del backend: (referencia, origen, relacion, destino, tipo,
+        // texto_referencia, opinion). La opinion va en la 6 y el texto en la 5.
+        opinion_tecnico: rel[6] || '',
+        texto_ref: rel[5]
         
          
       }));
@@ -148,7 +185,9 @@ export default function ResumenGrafo() {
       const nodosFormateados = (parsedData.nodos || []).map(nodo => ({
         nombre: nodo[0],
         etiquetas: nodo[1],
-        propiedades: nodo[2]
+        propiedades: nodo[2],
+        // recuperar_nodos devuelve la opinion como cuarto campo
+        opinion_tecnico: nodo[3] || ''
       }));
 
       setNombreAtestado(parsedData.name || "");
@@ -160,33 +199,84 @@ export default function ResumenGrafo() {
     }
   }, []);
 
-  // EVENTO DE CAMBIO DE OPINIÓN TÉCNICA (PERFILADO PARA BACKEND)
-  const handleOpinionChange = useCallback((relacionRow, nuevaOpinion) => {
-    // 1. Actualización inmediata del estado UI
-    setData(prevData => ({
+  // EVENTO DE CAMBIO DE OPINIÓN TÉCNICA
+  //
+  // La opinión se emite siempre sobre el grafo base, por lo que se guarda sin
+  // 'article' y el backend la propaga a los subgrafos de todos los artículos.
+  // Si el guardado falla se revierte el valor anterior, para que lo que se ve
+  // en pantalla coincida siempre con lo que hay en el grafo.
+  const handleOpinionChange = useCallback(async (relacionRow, nuevaOpinion) => {
+    const mismaRelacion = (item) =>
+      item.origen === relacionRow.origen &&
+      item.relacion === relacionRow.relacion &&
+      item.destino === relacionRow.destino;
+
+    const opinionAnterior = relacionRow.opinion_tecnico ?? '';
+
+    const aplicar = (valor) => setData(prevData => ({
       ...prevData,
-      relaciones: prevData.relaciones.map(item => 
-        // Comprobar la tupla exacta para actualizar su opinión
-        (item.origen === relacionRow.origen && 
-         item.relacion === relacionRow.relacion && 
-         item.destino === relacionRow.destino)
-          ? { ...item, opinion_tecnico: nuevaOpinion }
-          : item
+      relaciones: prevData.relaciones.map(item =>
+        mismaRelacion(item) ? { ...item, opinion_tecnico: valor } : item
       )
     }));
 
-    // 2. Traza y stub para conexión con Backoffice
-    console.log("-> Cambio de Opinión registrado:", {
-      atestado: nombreAtestado,
-      origen: relacionRow.origen,
-      relacion: relacionRow.relacion,
-      destino: relacionRow.destino,
-      nuevaOpinion: nuevaOpinion
-    });
+    aplicar(nuevaOpinion);
 
-    // TODO: Invocar la función/API del backoffice enviando la asignatura
-    // guardarOpinionBackoffice({ atestado: nombreAtestado, relacion: relacionRow, opinion: nuevaOpinion });
-  }, [nombreAtestado]);
+    try {
+      const formData = new FormData();
+      formData.append("root_name", nombreAtestado);
+      formData.append("user_name", userName);
+      formData.append("opinion", nuevaOpinion);
+      formData.append("origen", relacionRow.origen);
+      formData.append("relacion", relacionRow.relacion);
+      formData.append("destino", relacionRow.destino);
+
+      const response = await axios.post(`${API_URL}/salvarOpinion/`, formData);
+      console.log(
+        `Opinión guardada en ${response.data.actualizados} relación(es):`,
+        relacionRow.origen, relacionRow.relacion, relacionRow.destino,
+        '->', nuevaOpinion
+      );
+    } catch (err) {
+      console.error("Error al guardar la opinión:", err);
+      aplicar(opinionAnterior);
+      alert(describirError(err));
+    }
+  }, [nombreAtestado, userName]);
+
+  // Misma mecánica para la opinión sobre un nodo. El backend la propaga a
+  // todas sus réplicas en los subgrafos de cada artículo.
+  const handleOpinionNodoChange = useCallback(async (nodoRow, nuevaOpinion) => {
+    const mismoNodo = (item) => item.nombre === nodoRow.nombre;
+    const opinionAnterior = nodoRow.opinion_tecnico ?? '';
+
+    const aplicar = (valor) => setData(prevData => ({
+      ...prevData,
+      nodos: prevData.nodos.map(item =>
+        mismoNodo(item) ? { ...item, opinion_tecnico: valor } : item
+      )
+    }));
+
+    aplicar(nuevaOpinion);
+
+    try {
+      const formData = new FormData();
+      formData.append("root_name", nombreAtestado);
+      formData.append("user_name", userName);
+      formData.append("opinion", nuevaOpinion);
+      formData.append("nodo", nodoRow.nombre);
+
+      const response = await axios.post(`${API_URL}/salvarOpinion/`, formData);
+      console.log(
+        `Opinión guardada en ${response.data.actualizados} nodo(s):`,
+        nodoRow.nombre, '->', nuevaOpinion
+      );
+    } catch (err) {
+      console.error("Error al guardar la opinión del nodo:", err);
+      aplicar(opinionAnterior);
+      alert(describirError(err));
+    }
+  }, [nombreAtestado, userName]);
 
   const renderMultiLineTooltip = (texto) => {
     if (!texto) return null;
@@ -245,31 +335,13 @@ export default function ResumenGrafo() {
     {
       header: t('grafo.cols.opinion') || 'Opinión Técnico',
       accessorKey: 'opinion_tecnico',
-      cell: (info) => {
-        const valorActual = info.getValue() || '';
-        const rowData = info.row.original;
-
-        return (
-          <select
-            value={valorActual}
-            onChange={(e) => handleOpinionChange(rowData, e.target.value)}
-            className="select-pagination"
-            style={{ padding: '4px 8px', fontSize: '0.85rem' }}
-          >
-            <option value="!">! - {t('grafo.options.cierto')}</option>
-            <option value="~">~ - {t('grafo.options.ligeramente_dudoso')}</option>
-            <option value="?">? - {t('grafo.options.dudoso')}</option>
-            <option value="??">??- {t('grafo.options.muy_dudoso')}</option>
-            <option value="???">??? - {t('grafo.options.completamente_inseguro')}</option>
-            <option value="X~">X~ - {t('grafo.options.ligeramente_inseguro') }</option>
-            <option value="X?">X? - {t('grafo.options.inseguro')}</option>
-            <option value="X??">X?? - {t('grafo.options.muy_inseguro')}</option>
-            <option value="F?">F? - {t('grafo.options.podria_ser_falso')}</option>
-            <option value="F~">F~ - {t('grafo.options.posiblemente_falso')}</option>
-            <option value="F!">F! - {t('grafo.options.falso_confirmado"')}</option>
-          </select>
-        );
-      }
+      cell: (info) => (
+        <SelectorOpinion
+          valor={info.getValue()}
+          onChange={(valor) => handleOpinionChange(info.row.original, valor)}
+          t={t}
+        />
+      )
     }
   ], [t, handleOpinionChange]);
 
@@ -277,7 +349,18 @@ export default function ResumenGrafo() {
     { header: t('grafo.cols.element'), accessorKey: 'nombre', cell: info => <strong>{info.getValue()}</strong> },
     { header: t('grafo.cols.labels'), accessorKey: 'etiquetas' },
     { header: t('grafo.cols.props'), accessorKey: 'propiedades', cell: info => <span style={{ fontSize: '0.8rem', color: '#666' }}>{info.getValue()}</span> },
-  ], [t]);
+    {
+      header: t('grafo.cols.opinion'),
+      accessorKey: 'opinion_tecnico',
+      cell: (info) => (
+        <SelectorOpinion
+          valor={info.getValue()}
+          onChange={(valor) => handleOpinionNodoChange(info.row.original, valor)}
+          t={t}
+        />
+      )
+    },
+  ], [t, handleOpinionNodoChange]);
 
   return (
     <div className="atestados-wrapper full-width">
