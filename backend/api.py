@@ -1414,6 +1414,108 @@ async def recuperar_tuplas_grafo(root_name: str = Form(...), article: str = Form
         raise HTTPException(status_code=500, detail=str(e))
     
 
+# Simbolos admitidos por ontology.util (Report.mapBelief / mapUncertainty).
+# Se validan aqui porque un simbolo no reconocido no falla al guardarse: hace
+# fallar despues cualquier lectura del grafo con IllegalArgumentException.
+BELIEFS_VALIDOS = {"", "T", "X", "F"}
+INCERTIDUMBRES_VALIDAS = {"!", "~", "?", "??", "???"}
+
+
+def separar_opinion(simbolo: str):
+    """Parte un simbolo de opinion en (belief, uncertainty).
+
+    Replica el criterio de Report.mapUncertainty: si el primer caracter es
+    T, X o F es la creencia y el resto la incertidumbre; en otro caso todo el
+    simbolo es incertidumbre y la creencia queda implicita (equivale a T).
+    """
+    simbolo = (simbolo or "").strip()
+    if simbolo[:1] in ("T", "X", "F"):
+        return simbolo[:1], simbolo[1:]
+    return "", simbolo
+
+
+@app.post("/salvarOpinion/")
+async def salvar_opinion(
+    root_name: str = Form(...),
+    user_name: str = Form(...),
+    opinion: str = Form(...),
+    origen: str = Form(None),
+    relacion: str = Form(None),
+    destino: str = Form(None),
+    nodo: str = Form(None),
+    article: str = Form(None),
+):
+    """Guarda la opinion de un revisor sobre una relacion o sobre un nodo.
+
+    La opinion viaja como un unico simbolo del formulario ('X??', 'F!', '?'),
+    y aqui se separa en creencia e incertidumbre, que es como las espera la
+    libreria.
+
+    Sin 'article' la opinion se propaga a todas las replicas del elemento, es
+    decir al grafo base y a los subgrafos de todos los articulos. Con
+    'article' se aplica solo a ese subgrafo, que es el caso de las relaciones
+    'created' por el razonador, inexistentes en el grafo base.
+
+    Se indica 'nodo' para opinar sobre un nodo, u 'origen', 'relacion' y
+    'destino' para hacerlo sobre una relacion.
+    """
+    try:
+        art_param = None if (article is None or article in ("None", "")) else article
+        name = clean_uri(root_name)
+
+        belief, uncertainty = separar_opinion(opinion)
+        if belief not in BELIEFS_VALIDOS or uncertainty not in INCERTIDUMBRES_VALIDAS:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Opinion '{opinion}' no valida. La creencia debe ser T, X, F "
+                    f"o vacia, y la incertidumbre una de {sorted(INCERTIDUMBRES_VALIDAS)}."
+                ),
+            )
+
+        if nodo:
+            actualizados = neo4j_client.salvar_opinion_nodo(
+                root_name=name, nodo=nodo, belief=belief,
+                uncertainty=uncertainty, user=user_name, article=art_param,
+            )
+            objetivo = {"tipo": "nodo", "nodo": nodo}
+        elif origen and relacion and destino:
+            actualizados = neo4j_client.salvar_opinion_relacion(
+                root_name=name, origen=origen, relacion=relacion, destino=destino,
+                belief=belief, uncertainty=uncertainty, user=user_name,
+                article=art_param,
+            )
+            objetivo = {"tipo": "relacion", "origen": origen,
+                        "relacion": relacion, "destino": destino}
+        else:
+            raise HTTPException(
+                status_code=422,
+                detail="Indica 'nodo', o bien 'origen', 'relacion' y 'destino'.",
+            )
+
+        if actualizados == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="No se encontro el elemento indicado en el grafo.",
+            )
+
+        return {
+            "status": "ok",
+            "actualizados": actualizados,
+            "revisor": user_name,
+            "belief": belief,
+            "uncertainty": uncertainty,
+            "article": art_param,
+            **objetivo,
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"\u274c Error en salvarOpinion: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @app.post("/recuperarResultados/")
 # async def recuperar_tuplas_grafo(article: Optional[str] = Query(None)): 
 async def recuperar_resultados(root_name: str = Form(...)):

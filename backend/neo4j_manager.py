@@ -589,81 +589,109 @@ class Neo4jManager:
             return lista_tuplas  
 
 
-    def salvar_opinion_relaciones(self, name: str, origen: str, relacion: str, destino: str, belief:str, uncertainty: str, user: str) -> list[tuple]:
-            """Salva la opinión de un usuario en una relación."""
-            
-            print(f"\t✔ Guardando opiniones de la relación del artículo: {origen}-{relacion}-{destino}")
-    
-            query = f"""
-            MATCH  (n1:ns0__Report {name:'{name}'})-[r1:{relacion}]-(n2:ns0__ActWithIntimidationOrViolence {name:'LesionBrazo'})
-CALL ontology.util.assignOpinion2(r1, 'PN', '', '???')
-YIELD relations
-RETURN relations;
-            
+    def salvar_opinion_relacion(self, root_name: str, origen: str, relacion: str,
+                                destino: str, belief: str, uncertainty: str,
+                                user: str, article: str | None = None) -> int:
+        """Asigna la opinion de un revisor sobre una relacion y la propaga.
 
-            MATCH (rootA {{name: '{name}'}})
-            WHERE rootA.article IS NULL
-            CALL apoc.path.subgraphAll(rootA, {{relationshipFilter:'<|>'}})
-            YIELD relationships
+        La opinion se guarda en la propiedad 'opinion' de la relacion con el
+        formato <revisor>:<belief><uncertainty>, separando revisores con '%'.
+        assignOpinion2 recalcula ademas la propiedad 'fusion' (ABF, WBF, CBF y
+        CaCF) en cuanto hay mas de un revisor.
 
-            // 1. Extraemos los datos y mantenemos el ID de la relación para asegurar unicidad
-            UNWIND relationships AS rel
-            WITH 
-                startNode(rel).name AS nombre_origen,
-                type(rel) AS tipo_relacion,
-                endNode(rel).name AS nombre_destino,
-                rel.typeReportRelation AS tipo,
-                rel.ns0__referencia AS texto_referencia,
-                id(rel) AS rel_id,
-                ontology.util.getOPinion (rel, '{user}') as opinion
-            ORDER BY nombre_origen, tipo_relacion, nombre_destino
+        article=None: la relacion pertenece al grafo base, de modo que la
+        opinion se propaga a todas sus replicas, incluido el propio grafo base.
+        article='Article241_4': la relacion solo existe en el subgrafo de ese
+        articulo, como ocurre con las relaciones 'created' por el razonador, y
+        la opinion se aplica unicamente alli.
 
-            // 2. Agrupamos toda la lista ya ordenada
-            WITH collect({{
-                origen: nombre_origen, 
-                rel: tipo_relacion, 
-                destino: nombre_destino, 
-                tipo: tipo,
-                texto_referencia: texto_referencia,
-                rel_id: rel_id,
-                opinion: opinion
-            }}) AS listaOrdenada
+        Devuelve el numero de relaciones actualizadas.
+        """
+        query = f"""
+        MATCH (root:{label_root_class} {{name: $root_name}})
+        WHERE $article IS NULL OR root.article = 'ns0__' + $article
+        CALL apoc.path.subgraphAll(root, {{relationshipFilter: '<|>'}})
+        YIELD relationships
+        UNWIND relationships AS rel
+        WITH DISTINCT rel
+        WHERE (type(rel) = $relacion OR type(rel) = 'ns0__' + $relacion)
+          AND startNode(rel).name = $origen
+          AND endNode(rel).name = $destino
+        CALL ontology.util.assignOpinion2(rel, $revisor, $belief, $uncertainty)
+        YIELD relations
+        RETURN count(relations) AS actualizadas
+        """
 
-            // 3. Creamos una sub-lista que SOLO contiene los elementos con texto_referencia
-            WITH listaOrdenada, 
-                [x IN listaOrdenada WHERE x.texto_referencia IS NOT NULL] AS listaSoloConTexto
+        print(f"\t\u2714 Opinion de {user} sobre {origen}-{relacion}-{destino}"
+              f" (articulo: {article or 'todos'})")
 
-            // 4. Desenrollamos la lista completa y calculamos el índice condicionalmente
-            UNWIND listaOrdenada AS fila
-            RETURN 
-                CASE 
-                    WHEN fila.texto_referencia IS NOT NULL 
-                    THEN apoc.coll.indexOf(listaSoloConTexto, fila) + 1 
-                    ELSE null 
-                END AS referencia,
-                fila.origen AS origen,
-                fila.rel AS relacion,
-                fila.destino AS destino,
-                fila.tipo AS tipo,
-                fila.opinion AS opinion,
-                fila.texto_referencia AS texto_referencia
-            """
-    
-            with self.driver.session() as session:
-                print(f"\t✔ query: {query}")
-                result = session.run(query)
-                # Convertimos cada registro en una tupla y los metemos en una lista
-                lista_tuplas = [
-                    (record["referencia"],
-                    record["origen"], 
-                    record["relacion"], 
-                    record["destino"],
-                    record["texto_referencia"],
-                    record["opinion"]) 
-                    for record in result
-                ]
-    
-                return lista_tuplas    
+        with self.driver.session() as session:
+            try:
+                result = session.run(
+                    query,
+                    root_name=root_name,
+                    article=article,
+                    relacion=relacion.replace('ns0__', ''),
+                    origen=origen,
+                    destino=destino,
+                    revisor=user,
+                    belief=belief,
+                    uncertainty=uncertainty,
+                )
+                record = result.single()
+                actualizadas = record["actualizadas"] if record else 0
+                print(f"\t\u2714 Relaciones actualizadas: {actualizadas}")
+                return actualizadas
+            except Exception as e:
+                print(f"\u274c Error en salvar_opinion_relacion: {e}")
+                raise e
+
+    def salvar_opinion_nodo(self, root_name: str, nodo: str, belief: str,
+                            uncertainty: str, user: str,
+                            article: str | None = None) -> int:
+        """Asigna la opinion de un revisor sobre un nodo y la propaga.
+
+        Mismo criterio de propagacion que salvar_opinion_relacion. Conviene
+        saber que assignOpinionNode2 no calcula la fusion entre revisores, al
+        contrario que su equivalente para relaciones.
+
+        Devuelve el numero de nodos actualizados.
+        """
+        query = f"""
+        MATCH (root:{label_root_class} {{name: $root_name}})
+        WHERE $article IS NULL OR root.article = 'ns0__' + $article
+        CALL apoc.path.subgraphAll(root, {{relationshipFilter: '<|>'}})
+        YIELD nodes
+        UNWIND nodes AS n
+        WITH DISTINCT n
+        WHERE n.name = $nodo
+        CALL ontology.util.assignOpinionNode2(n, $revisor, $belief, $uncertainty)
+        YIELD nodes AS actualizados
+        RETURN count(actualizados) AS actualizados
+        """
+
+        print(f"\t\u2714 Opinion de {user} sobre el nodo {nodo}"
+              f" (articulo: {article or 'todos'})")
+
+        with self.driver.session() as session:
+            try:
+                result = session.run(
+                    query,
+                    root_name=root_name,
+                    article=article,
+                    nodo=nodo,
+                    revisor=user,
+                    belief=belief,
+                    uncertainty=uncertainty,
+                )
+                record = result.single()
+                actualizados = record["actualizados"] if record else 0
+                print(f"\t\u2714 Nodos actualizados: {actualizados}")
+                return actualizados
+            except Exception as e:
+                print(f"\u274c Error en salvar_opinion_nodo: {e}")
+                raise e
+
 
 # Instancia única para ser importada
 neo4j_client = Neo4jManager()
