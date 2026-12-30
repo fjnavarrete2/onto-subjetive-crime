@@ -125,12 +125,17 @@ export default function ResultadoGrafo() {
     if (raw) {
       const parsedData = JSON.parse(raw);
       return {
+        // Tupla: (articulo, prob_sistema, incertidumbre, prob_subjetiva,
+        // opinion_subjetiva, propiedades). 'probabilidad' es la calificación
+        // sin intervención del revisor y 'subjetiva' la que resulta de aplicar
+        // sus opiniones a lo largo del recorrido del grafo.
         resultados: (parsedData.resultados_probabilidad || []).map(rel => ({
           articulo: rel[0],
           probabilidad: rel[1],
-          subjetiva: rel[3],
           incertidumbre: rel[2],
-          propiedades: rel[4]
+          subjetiva: rel[3],
+          opinion: rel[4],
+          propiedades: rel[5]
         }))
       };
     }
@@ -241,16 +246,23 @@ export default function ResultadoGrafo() {
         /* ==========================================
            2. AÑADE ESTOS VALORES POR DEFECTO A 0
            ========================================== */
-        const mockConsenso = [
-          { opId: 'abf', result: 0 },
-          { opId: 'wbf', result: 0 },
-          { opId: 'bcf', result: 0 },
-          { opId: 'ccf', result: 0 }
-        ];
-        // Simulamos un pequeño retardo para que se vea el spinner de carga (opcional)
-        setTimeout(() => {
-          setDatosConsenso(mockConsenso);
-        }, 300);
+        // Resultado de cada operador de fusión para este artículo. La fusión
+        // solo existe si han opinado dos o más revisores; con uno solo, el
+        // recorrido devuelve los valores por defecto.
+        const response = await axios.post(`${API_URL}/recuperarConsenso/`, formData);
+        if (response.data.status === "ok") {
+          setDatosConsenso((response.data.consenso || []).map(op => ({
+            opId: op[0],
+            proyeccion: op[1],
+            belief: op[2],
+            incertidumbre: op[3],
+            opinion: op[4],
+            revisores: op[5]
+          })));
+        } else {
+          alert("El servidor no devolvió datos de consenso");
+          setModalOpen(false);
+        }
 
       } else {
         // Flujo normal para resumen y grafo
@@ -263,13 +275,15 @@ export default function ResultadoGrafo() {
             relacion: rel[2],
             destino: rel[3],
             tipo: rel[4],
-            texto_ref: rel[5]
+            texto_ref: rel[5],
+            opinion: rel[6] || ''
           }));
 
           const nodosFormateados = (parsedData.nodos || []).map(nodo => ({
             nombre: nodo[0],
             etiquetas: nodo[1],
-            propiedades: nodo[2]
+            propiedades: nodo[2],
+            opinion: nodo[3] || ''
           }));
           
           setDatosResumen({
@@ -362,12 +376,33 @@ export default function ResultadoGrafo() {
       accessorKey: 'opId', 
       cell: info => <strong>{t(`consenso.operators.${info.getValue()}.name`)}</strong> 
     },
-    { 
-      header: t('consenso.cols.result'), 
-      accessorKey: 'result', 
+    {
+      // Probabilidad a posteriori: proyección de la opinión fusionada,
+      // E(w) = b + a*u con a = 0,5.
+      header: t('consenso.cols.result'),
+      accessorKey: 'proyeccion',
+      meta: { headerClass: 'col-porcentaje', cellClass: 'col-porcentaje' },
       cell: info => {
-        const val = info.getValue();
-        return val !== undefined ? `${(parseFloat(val) * 100).toFixed(2)}%` : '-';
+        const val = parseFloat(info.getValue());
+        return Number.isFinite(val) ? `${(val * 100).toFixed(2)}%` : '-';
+      }
+    },
+    {
+      header: t('consenso.cols.belief'),
+      accessorKey: 'belief',
+      meta: { headerClass: 'col-porcentaje', cellClass: 'col-porcentaje' },
+      cell: info => {
+        const val = parseFloat(info.getValue());
+        return Number.isFinite(val) ? val.toFixed(3) : '-';
+      }
+    },
+    {
+      header: t('consenso.cols.uncertainty'),
+      accessorKey: 'incertidumbre',
+      meta: { headerClass: 'col-porcentaje', cellClass: 'col-porcentaje' },
+      cell: info => {
+        const val = parseFloat(info.getValue());
+        return Number.isFinite(val) ? val.toFixed(3) : '-';
       }
     },
     { 

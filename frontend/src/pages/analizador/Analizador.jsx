@@ -197,6 +197,7 @@ const verResultados = async () => {
     try {
       const data = new FormData();
       data.append("root_name", file.name.split('.').slice(0, -1).join('.'));
+      data.append("user_name", userName);
       const response = await axios.post(`${API_URL}/recuperarResultados/`, data);
 
        const info = response.data;

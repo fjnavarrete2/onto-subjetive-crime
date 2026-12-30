@@ -169,6 +169,8 @@
     },
     "consenso": {
       "cols": {
+        "belief": "Creencia (b)",
+        "uncertainty": "Incertidumbre (u)",
         "operator": "Operador",
         "result": "Resultado",
         "description": "Descripción"
@@ -405,6 +407,8 @@
     },
     "consenso": {
       "cols": {
+        "belief": "Belief (b)",
+        "uncertainty": "Uncertainty (u)",
         "operator": "Operator",
         "result": "Result",
         "description": "Description"

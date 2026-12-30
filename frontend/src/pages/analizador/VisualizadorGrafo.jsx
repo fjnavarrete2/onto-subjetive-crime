@@ -1,10 +1,11 @@
 import ForceGraph2D from 'react-force-graph-2d';
 import React, { useMemo, useRef, useState, useEffect } from 'react';
 import { FiShare2, FiMaximize } from 'react-icons/fi';
-import { useApp } from '../../AppContext'; 
+import { useApp } from '../../AppContext';
+import { descomponerOpinion, claveOpinion, tieneOpinion } from '../../opinion';
 
 const VisualizadorGrafo = ({ data }) => {
-  const { t } = useApp();
+  const { t, userName } = useApp();
   const fgRef = useRef();
   //const containerRef = useRef(); // Referencia para medir el contenedor
   const [zoomPercent, setZoomPercent] = useState(100);
@@ -14,14 +15,17 @@ const VisualizadorGrafo = ({ data }) => {
     nodes: data.nodos.map(n => ({
       id: n.nombre,
       etiquetas: n.etiquetas,
-      propiedades: n.propiedades 
+      propiedades: n.propiedades,
+      opinion: n.opinion_tecnico ?? n.opinion ?? ''
     })),
     links: data.relaciones.map(r => ({
       source: r.origen,
       target: r.destino,
       label: r.relacion?.replace(/ns0__/g, '') || "",
       tipo: r.tipo,
-      texto_ref: r.texto_ref
+      texto_ref: r.texto_ref,
+      // El resumen la trae como opinion_tecnico y resultado como opinion
+      opinion: r.opinion_tecnico ?? r.opinion ?? ''
     }))
   }), [data]);
 
@@ -82,6 +86,26 @@ const VisualizadorGrafo = ({ data }) => {
     if (t === 'surplus') return '#ff9800';   // Naranja
     if (t === 'created') return '#FF0000';   // Rojo
     return '#808080'; // Color por defecto (el lila que tenías)
+  };
+
+  // Bloque del bocadillo con la opinión del revisor que consulta: el símbolo,
+  // su lectura en palabras y los valores de creencia e incertidumbre.
+  const bloqueOpinion = (simbolo) => {
+    if (!tieneOpinion(simbolo)) return '';
+    const o = descomponerOpinion(simbolo);
+    const clave = claveOpinion(simbolo);
+    const etiqueta = clave ? t(`grafo.options.${clave}`) : simbolo;
+    const valores = o
+      ? `b=${o.b.toFixed(2)} &middot; u=${o.u.toFixed(2)} &middot; E=${o.proyeccion.toFixed(2)}`
+      : '';
+    return `
+      <hr style="margin: 8px 0; border: 0; border-top: 1px solid #555" />
+      <div>
+        <strong style="color: #ce93d8;">${t('grafo.cols.opinion')} (${userName}):</strong>
+        <span style="font-family: monospace;">${simbolo}</span>
+        <div style="font-size: 11px; color: #ddd;">${etiqueta}</div>
+        <div style="font-size: 11px; color: #bbb;">${valores}</div>
+      </div>`;
   };
 
   // Patrón de línea según el tipo de relación
@@ -157,6 +181,17 @@ const VisualizadorGrafo = ({ data }) => {
           ctx.fillStyle = colorNodo;
           ctx.fill();
 
+          // Anillo para los nodos sobre los que el revisor ha opinado. El
+          // color del círculo ya codifica el tipo de nodo, así que la opinión
+          // usa el contorno, que estaba libre.
+          if (tieneOpinion(node.opinion)) {
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, radioNodo + 4, 0, 2 * Math.PI, false);
+            ctx.strokeStyle = '#8e24aa';
+            ctx.lineWidth = 2.5 / globalScale;
+            ctx.stroke();
+          }
+
           // 3. Posicionar nombre a un lado del nodo
           // Determinamos si el texto va a la derecha o izquierda según su posición en el lienzo
           const sidePadding = (radioNodo + 5) / globalScale;
@@ -181,10 +216,14 @@ const VisualizadorGrafo = ({ data }) => {
         
         // Aplicamos el patrón de línea (discontinua / punteada)
         linkLineDash={link => getDashPorTipo(link.tipo)}
-        linkWidth={1.5}
+        // El patrón codifica el tipo de relación, así que la opinión usa el
+        // grosor: trazo grueso cuando el revisor ha opinado sobre ella.
+        linkWidth={link => (tieneOpinion(link.opinion) ? 3.5 : 1.5)}
 
         linkCanvasObject={(link, ctx, globalScale) => {
-          const label = link.label;
+          const label = tieneOpinion(link.opinion)
+            ? `${link.label} [${link.opinion}]`
+            : link.label;
           const fontSize = 12 / globalScale; // Tamaño constante
           ctx.font = `${fontSize}px Sans-Serif`;
           
@@ -215,6 +254,7 @@ const VisualizadorGrafo = ({ data }) => {
             <strong style="color: #ffb74d;">Etiquetas:</strong> ${node.etiquetas}<br/>
             <hr style="margin: 5px 0; border-top: 1px solid #555" />
             <small>${node.propiedades || 'Sin propiedades'}</small>
+            ${bloqueOpinion(node.opinion)}
         </div>
         `}
 
@@ -255,7 +295,9 @@ const VisualizadorGrafo = ({ data }) => {
                   </div>
                 ` : ''}
                 
-                ${!tieneTipo && !tieneRef ? '<small style="color: #888;">Sin detalles adicionales</small>' : ''}
+                ${!tieneTipo && !tieneRef && !tieneOpinion(link.opinion)
+                    ? '<small style="color: #888;">Sin detalles adicionales</small>' : ''}
+                ${bloqueOpinion(link.opinion)}
             </div>
           `;
         }}

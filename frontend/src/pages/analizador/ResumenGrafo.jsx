@@ -19,6 +19,7 @@ import { useApp } from '../../AppContext';
 import axios from 'axios';
 import { API_URL } from '../../config';
 import { describirError } from '../../errores';
+import { OPCIONES_OPINION } from '../../opinion';
 
 const DataTable = ({ data, columns, title, icon: Icon }) => {
   const { t } = useApp();
@@ -113,24 +114,9 @@ const DataTable = ({ data, columns, title, icon: Icon }) => {
 };
 
 
-// Simbolos de opinion admitidos por ontology.util: el primer caracter es la
-// creencia (T implicita si se omite, X indeterminada, F falsa) y el resto la
-// incertidumbre (! ~ ? ?? ???). Mientras el revisor no opine, lo que afirma el
-// sistema se da por cierto, de ahi que '!' sea el valor mostrado por defecto.
-const OPCIONES_OPINION = [
-  ['!',   'cierto'],
-  ['~',   'ligeramente_dudoso'],
-  ['?',   'dudoso'],
-  ['??',  'muy_dudoso'],
-  ['???', 'completamente_inseguro'],
-  ['X~',  'ligeramente_inseguro'],
-  ['X?',  'inseguro'],
-  ['X??', 'muy_inseguro'],
-  ['F?',  'podria_ser_falso'],
-  ['F~',  'posiblemente_falso'],
-  ['F!',  'falso_confirmado'],
-];
-
+// Las opciones y su semántica viven en src/opinion.js, compartidas con el
+// visor del grafo. Mientras el revisor no opine, lo que afirma el sistema se
+// da por cierto, de ahí que '!' sea el valor mostrado por defecto.
 const SelectorOpinion = ({ valor, onChange, t }) => (
   <select
     value={valor || '!'}
