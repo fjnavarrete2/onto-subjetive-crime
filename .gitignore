@@ -20,3 +20,5 @@ frontend/.vscode/
 frontend/.devcontainer/ (opcional: súbelo si quieres compartir tu config de VS Code)
 backend/.vscode/
 backend/.devcontainer/
+# Copias de seguridad de los plugins
+backend/plugins/*.bak-*
