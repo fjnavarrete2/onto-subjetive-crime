@@ -1434,6 +1434,36 @@ def separar_opinion(simbolo: str):
     return "", simbolo
 
 
+@app.post("/recuperarConsenso/")
+async def recuperar_consenso(root_name: str = Form(...), article: str = Form(...)):
+    """Resultado de los operadores de fusion para un articulo.
+
+    Devuelve, por cada operador, la probabilidad a posteriori (proyeccion de
+    la opinion fusionada), la creencia y la incertidumbre, ademas de los
+    revisores que han intervenido.
+
+    La fusion solo esta calculada cuando han opinado dos o mas revisores: con
+    uno solo, los valores son los que toma el recorrido por defecto.
+    """
+    try:
+        name = clean_uri(root_name)
+        art_param = article.replace("ns0__", "") if article else article
+
+        consenso = neo4j_client.recuperar_consenso(name, art_param)
+
+        return {
+            "status": "ok",
+            "name": name,
+            "article": art_param,
+            "num_operadores": len(consenso),
+            "consenso": consenso,
+        }
+
+    except Exception as e:
+        print(f"\u274c Error en recuperarConsenso: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @app.post("/salvarOpinion/")
 async def salvar_opinion(
     root_name: str = Form(...),
@@ -1518,7 +1548,7 @@ async def salvar_opinion(
 
 @app.post("/recuperarResultados/")
 # async def recuperar_tuplas_grafo(article: Optional[str] = Query(None)): 
-async def recuperar_resultados(root_name: str = Form(...)):
+async def recuperar_resultados(root_name: str = Form(...), user_name: str = Form(...)):
     """
     Recupera relaciones (3 o 4 campos) y nodos del grafo.
     Invocado con /recuperarResultados/?article=NombreArticulo o sin parámetros para None.
@@ -1530,7 +1560,7 @@ async def recuperar_resultados(root_name: str = Form(...)):
 
 
         # 1. Invocar las funciones solicitadas
-        resultados_probabilidad = neo4j_client.recuperar_resultados(name) 
+        resultados_probabilidad = neo4j_client.recuperar_resultados(name, user_name) 
         print (f"✅ Recuperando resultados_probabilidad: {resultados_probabilidad}")
 
         return {

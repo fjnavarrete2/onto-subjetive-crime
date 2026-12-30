@@ -339,60 +339,142 @@ class Neo4jManager:
             ]
             return lista_tuplas  
 
-    def recuperar_resultados(self, name: str) -> list[tuple]:
-        """Recupera relaciones y las devuelve como una lista de tuplas."""
-        
-        print(f"\t✔ Recuperando probabilidadesde aplicación de los artículos")
+    # Revisor que nunca emite opinion. subjetiveProbability toma entonces el
+    # valor por defecto de cada relacion -cierto para las necessary, falso para
+    # las surplus-, de modo que el resultado es la calificacion del sistema sin
+    # intervencion humana, que es con lo que se contrasta la del revisor.
+    REVISOR_SISTEMA = 'AV'
+
+    def recuperar_resultados(self, name: str, user: str) -> list[tuple]:
+        """Calificacion de cada articulo, sin opiniones y con las del revisor.
+
+        subGraphSubjetiveProbability recorre el subgrafo del articulo y combina
+        las opiniones con los operadores de logica subjetiva, devolviendo
+        [proyeccion, incertidumbre, opinion, propiedades...]. Se invoca dos
+        veces: con REVISOR_SISTEMA para obtener la calificacion sin
+        intervencion, y con el revisor para obtener la suya.
+
+        Devuelve (articulo, prob_sistema, incertidumbre, prob_subjetiva,
+        opinion_subjetiva, propiedades).
+        """
+
+        print(f"\t\u2714 Calificacion de articulos para el revisor {user}")
 
         query = f"""
-        MATCH (rootA:ns0__Report {{name: '{name}'}})
+        MATCH (rootA:ns0__Report {{name: $name}})
         WHERE rootA.article IS NOT NULL
         CALL apoc.path.subgraphAll(rootA, {{relationshipFilter:'<|>'}})
         YIELD relationships
 
-        WITH rootA.article AS article, 
-            ontology.util.subGraphSubjetiveProbability(relationships,'AV') AS s_prob
+        WITH rootA.article AS article,
+            ontology.util.subGraphSubjetiveProbability(relationships, $revisor_sistema) AS s_prob,
+            ontology.util.subGraphSubjetiveProbability(relationships, $revisor) AS u_prob
 
         // 1. Extraemos los campos fijos por posición
         WITH article,
             s_prob[0] AS total_prob,
-            s_prob[1] AS uncertainty,
-            s_prob[2] AS subjetive_prob,
+            u_prob[1] AS uncertainty,
+            u_prob[0] AS subjetive_prob,
+            u_prob[2] AS subjetive_opinion,
             // 2. Tomamos el resto de la lista (de la posición 3 en adelante)
             s_prob[3..] AS propiedades_raw
 
         // 3. Transformamos dinámicamente la lista de strings "Clave: Valor" en un Mapa
-        WITH article, total_prob, uncertainty, subjetive_prob,
+        WITH article, total_prob, uncertainty, subjetive_prob, subjetive_opinion,
             apoc.map.fromPairs([p IN propiedades_raw WHERE p CONTAINS ": " | [
                 split(p, ": ")[0], // Parte izquierda -> Clave
                 split(p, ": ")[1]  // Parte derecha -> Valor
             ]]) AS dynamic_prop
 
         // 4. Retornamos los fijos y el mapa con el resto
-        RETURN 
+        RETURN
             article,
             total_prob,
             uncertainty,
             subjetive_prob,
+            subjetive_opinion,
             dynamic_prop
-        ORDER BY total_prob DESC, uncertainty ASC
+        ORDER BY subjetive_prob DESC, uncertainty ASC
         """
 
         with self.driver.session() as session:
-            print(f"\t✔ query: {query}")
-            result = session.run(query)
-            # Convertimos cada registro en una tupla y los metemos en una lista
+            result = session.run(
+                query,
+                name=name,
+                revisor_sistema=self.REVISOR_SISTEMA,
+                revisor=user,
+            )
             lista_tuplas = [
                 (record["article"],
-                record["total_prob"], 
-                record["uncertainty"], 
+                record["total_prob"],
+                record["uncertainty"],
                 record["subjetive_prob"],
-                record["dynamic_prop"]) 
+                record["subjetive_opinion"],
+                record["dynamic_prop"])
                 for record in result
             ]
 
-            return lista_tuplas  
-    
+            return lista_tuplas
+
+    # Operadores de fusion aplicables segun el articulo, de los que expone la
+    # libreria (Report.bFusion) y assignOpinion2 deja calculados en la propiedad
+    # 'fusion'. La clave en minusculas es la que usan las traducciones.
+    # El articulo descarta la fusion acumulativa (CBF), porque los juristas
+    # valoran la misma evidencia y sus opiniones son dependientes, y la de
+    # restriccion (BCF), porque pueden emitir opiniones en conflicto.
+    OPERADORES_FUSION = [("ABF", "abf"), ("WBF", "wbf"), ("CaCF", "ccf")]
+
+    def recuperar_consenso(self, name: str, article: str) -> list[tuple]:
+        """Resultado de cada operador de fusion para un articulo.
+
+        subGraphFusionProbability recorre el subgrafo aplicando, en lugar de la
+        opinion de un revisor concreto, la fusion ya calculada en cada relacion,
+        y devuelve [proyeccion, belief, incertidumbre, opinion, revisores].
+
+        La fusion solo existe cuando han opinado al menos dos revisores; con uno
+        solo la propiedad 'fusion' no esta y el recorrido toma los valores por
+        defecto.
+
+        Devuelve (op_id, proyeccion, belief, incertidumbre, opinion, revisores).
+        """
+
+        print(f"\t\u2714 Consenso del articulo {article} en el atestado {name}")
+
+        query = """
+        MATCH (rootA:ns0__Report {name: $name, article: 'ns0__' + $article})
+        CALL apoc.path.subgraphAll(rootA, {relationshipFilter:'<|>'})
+        YIELD relationships
+        UNWIND $operadores AS op
+        WITH op, ontology.util.subGraphFusionProbability($article, relationships, op[0]) AS f
+        RETURN op[1] AS op_id,
+               f[0] AS proyeccion,
+               f[1] AS belief,
+               f[2] AS incertidumbre,
+               f[3] AS opinion,
+               f[4] AS revisores
+        """
+
+        with self.driver.session() as session:
+            try:
+                result = session.run(
+                    query,
+                    name=name,
+                    article=article,
+                    operadores=[list(o) for o in self.OPERADORES_FUSION],
+                )
+                return [
+                    (record["op_id"],
+                     record["proyeccion"],
+                     record["belief"],
+                     record["incertidumbre"],
+                     record["opinion"],
+                     record["revisores"])
+                    for record in result
+                ]
+            except Exception as e:
+                print(f"\u274c Error en recuperar_consenso: {e}")
+                raise e
+
     def recuperar_relaciones(self, name: str, article: str | None, user: str) -> list[tuple]:
         """Recupera relaciones y las devuelve como una lista de tuplas."""
         
