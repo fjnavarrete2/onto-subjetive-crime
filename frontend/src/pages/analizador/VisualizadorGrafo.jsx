@@ -1,4 +1,4 @@
-import { ForceGraph2D } from 'react-force-graph';
+import ForceGraph2D from 'react-force-graph-2d';
 import React, { useMemo, useRef, useState, useEffect } from 'react';
 import { FiShare2, FiMaximize } from 'react-icons/fi';
 import { useApp } from '../../AppContext'; 
