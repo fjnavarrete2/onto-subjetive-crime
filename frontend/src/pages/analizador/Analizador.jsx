@@ -7,6 +7,7 @@ import docs from '../../assets/docs.png';
 import { FiUpload, FiSearch, FiRotateCw, FiDownload, FiFileText, FiLoader, FiDatabase, FiShare2, FiTrash2, FiCheck  } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../AppContext';
+import { API_URL } from '../../config';
 
 
 // Componente para los semáforos de estado
@@ -122,7 +123,7 @@ const descargarReferencias = async () => {
       data.append("file", file);
       data.append("root_name", file.name.split('.').slice(0, -1).join('.'));
 
-      const response = await axios.post("http://localhost:8000/procesarReferencias/", data);
+      const response = await axios.post(`${API_URL}/procesarReferencias/`, data);
 
       const info = response.data;
 
@@ -160,7 +161,7 @@ const descargarReferencias = async () => {
       data.append("user_name", userName);
       // console.log("file: " + file)
       // console.log("userName: " + userName); 
-      const response = await axios.post("http://localhost:8000/recuperarTuplasGrafo/", data);
+      const response = await axios.post(`${API_URL}/recuperarTuplasGrafo/`, data);
 
       const info = response.data;
       // if (info.html_content) {
@@ -196,7 +197,7 @@ const verResultados = async () => {
     try {
       const data = new FormData();
       data.append("root_name", file.name.split('.').slice(0, -1).join('.'));
-      const response = await axios.post('http://localhost:8000/recuperarResultados/', data);
+      const response = await axios.post(`${API_URL}/recuperarResultados/`, data);
 
        const info = response.data;
       if (info.status == "ok") {

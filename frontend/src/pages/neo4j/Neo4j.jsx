@@ -2,6 +2,7 @@ import './Analizador.css';
 import { useRef, useState } from 'react';
 import axios from 'axios';
 import { FiUpload, FiDatabase, FiPlay, FiAlertCircle } from 'react-icons/fi';
+import { API_URL } from '../../config';
 
 export default function Neo4j() {
   const [file, setFile] = useState(null);
@@ -29,7 +30,7 @@ export default function Neo4j() {
         articles: articles.split(',').map(a => a.trim()).filter(a => a !== "")
       };
 
-      const response = await axios.post('http://localhost:8000/cargaNeo4j', payload);
+      const response = await axios.post(`${API_URL}/cargaNeo4j`, payload);
       setStatus({ type: 'success', msg: 'Importación completada con éxito' });
     } catch (err) {
       console.error(err);

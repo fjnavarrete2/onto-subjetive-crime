@@ -18,6 +18,8 @@ import 'tippy.js/animations/shift-away.css';
 import { useApp } from '../../AppContext';
 import './Analizador.css';
 import VisualizadorGrafo from './VisualizadorGrafo';
+import { API_URL } from '../../config';
+import { describirError } from '../../errores';
 
 const DataTable = ({ data, columns, title, icon: Icon }) => {
   const { t } = useApp();
@@ -109,7 +111,7 @@ const DataTable = ({ data, columns, title, icon: Icon }) => {
 export default function ResultadoGrafo() {
   const navigate = useNavigate();
   const { t } = useApp();
-  const { debugJson } = useApp();
+  const { debugJson, userName } = useApp();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [loadingModal, setLoadingModal] = useState(false);
@@ -211,6 +213,7 @@ export default function ResultadoGrafo() {
       const formData = new FormData();
       formData.append("root_name", nombreAtestado); 
       formData.append("article", articuloOriginal.replace(/ns0__/g, ''));
+      formData.append("user_name", userName);
       
       // Bifurcación: Si es consenso, llamamos a un endpoint distinto
       if (tipoVista === 'consenso') {
@@ -219,7 +222,7 @@ export default function ResultadoGrafo() {
            1. COMENTA LA LLAMADA REAL AL BACKEND
            ========================================== */
         // TODO: Reemplazar con la URL final de tu endpoint
-        // const response = await axios.post("http://localhost:8000/recuperarConsenso/", formData);
+        // const response = await axios.post(`${API_URL}/recuperarConsenso/`, formData);
         
         // if (response.data.status === "ok") {
         //   // Mapeamos los datos para la tabla asumiendo que vienen las 4 variables
@@ -251,7 +254,7 @@ export default function ResultadoGrafo() {
 
       } else {
         // Flujo normal para resumen y grafo
-        const response = await axios.post("http://localhost:8000/recuperarTuplasGrafo/", formData);
+        const response = await axios.post(`${API_URL}/recuperarTuplasGrafo/`, formData);
         if (response.data.status === "ok") {
           const parsedData = response.data;
           const relacionesFormateadas = (parsedData.relaciones || []).map(rel => ({
@@ -280,7 +283,7 @@ export default function ResultadoGrafo() {
       }
     } catch (err) {
       console.error("Error al obtener datos:", err);
-      alert("Error de conexión");
+      alert(describirError(err));
       setModalOpen(false);
     } finally {
       setLoadingModal(false);

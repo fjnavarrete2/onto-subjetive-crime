@@ -7,6 +7,8 @@ import { MdExtension } from 'react-icons/md';
 import docs from '../../assets/docs.png';
 import noArchivo from '../../assets/noArchivo.png';
 import { useApp } from '../../AppContext';
+import { API_URL } from '../../config';
+import { describirError } from '../../errores';
 
 // --- COMPONENTE STEPPER (OPCIÓN 1) ---
 const Stepper = ({ currentStep, t }) => {
@@ -139,7 +141,7 @@ export default function Atestados() {
       intervalId = setInterval(async () => {
         try {
           console.log("Consultando estado de la tarea:", taskId);
-          const response = await axios.get(`http://localhost:8000/check_task/${taskId}`);
+          const response = await axios.get(`${API_URL}/check_task/${taskId}`);
           const { status, result } = response.data;
           
           if (status === 'completado') {
@@ -235,7 +237,7 @@ export default function Atestados() {
     formData.append('file', file);
 
     try {
-      const response = await axios.post('http://localhost:8000/procesarG/', formData, {
+      const response = await axios.post(`${API_URL}/procesarG/`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
@@ -288,7 +290,7 @@ export default function Atestados() {
 
   const descargarRDF = async (json) => {
     try {
-      const response = await axios.post("http://localhost:8000/generar_rdfG/", json, {
+      const response = await axios.post(`${API_URL}/generar_rdfG/`, json, {
         responseType: 'blob'   
       });
       const url = window.URL.createObjectURL(new Blob([response.data]));
@@ -311,7 +313,7 @@ export default function Atestados() {
     setInferring(true);
     setError(null);
     try {
-        const response = await axios.post("http://localhost:8000/inferir_grafo_ttls/", json, {
+        const response = await axios.post(`${API_URL}/inferir_grafo_ttls/`, json, {
         responseType: 'blob'   
         });
         const blob = new Blob([response.data], { type: 'text/turtle' });
@@ -348,7 +350,7 @@ export default function Atestados() {
       formData.append('articles', JSON.stringify(ARTICULOS_DEFAULT));
       formData.append('llm_type', "ttls");
 
-      const response = await axios.post('http://localhost:8000/cargaNeo4j/', formData, {
+      const response = await axios.post(`${API_URL}/cargaNeo4j/`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
 
@@ -360,7 +362,7 @@ export default function Atestados() {
       }
     } catch (err) {
       console.error("Error en la importación:", err);
-      setActionHistory(prev => ({ ...prev, neo4j: { status: 'error', msg: 'Error de conexión' }}));
+      setActionHistory(prev => ({ ...prev, neo4j: { status: 'error', msg: describirError(err) }}));
     } finally {
       setImporting(false);
     }

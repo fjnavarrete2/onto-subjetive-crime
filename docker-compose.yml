@@ -58,6 +58,12 @@ services:
     build: ./frontend
     ports:
       - "5173:5173"
+    environment:
+      # URL del backend que usara el NAVEGADOR (no el contenedor).
+      # Si se deja vacia, el frontend usa el mismo host desde el que se
+      # sirve la pagina, puerto 8000, lo que permite abrirlo desde otra
+      # maquina de la red. Definirla solo para despliegues con proxy o HTTPS.
+      - VITE_API_URL=${VITE_API_URL:-}
     volumes:
       - ./frontend:/app           # Sincroniza tu carpeta local con la del contenedor
       - /app/node_modules         # Evita que se sobrescriban las librerías del contenedor
