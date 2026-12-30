@@ -548,7 +548,7 @@ class Neo4jManager:
                 apoc.text.join([k IN keys(n) WHERE k <> 'name' | 
                     replace(k, 'ns0__', '') + ": " + toString(n[k])
                 ], " | ") AS propiedades,
-                ontology.util.getOPinion (rel, '{user}') as opinion
+                ontology.util.getNodeOpinion (n, '{user}') as opinion
             """
         else:
             query = f"""
