@@ -11,14 +11,8 @@ const VisualizadorGrafo = ({ data }) => {
   const [zoomPercent, setZoomPercent] = useState(100);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
 
-  const gData = useMemo(() => ({
-    nodes: data.nodos.map(n => ({
-      id: n.nombre,
-      etiquetas: n.etiquetas,
-      propiedades: n.propiedades,
-      opinion: n.opinion_tecnico ?? n.opinion ?? ''
-    })),
-    links: data.relaciones.map(r => ({
+  const gData = useMemo(() => {
+    const links = data.relaciones.map(r => ({
       source: r.origen,
       target: r.destino,
       label: r.relacion?.replace(/ns0__/g, '') || "",
@@ -26,8 +20,39 @@ const VisualizadorGrafo = ({ data }) => {
       texto_ref: r.texto_ref,
       // El resumen la trae como opinion_tecnico y resultado como opinion
       opinion: r.opinion_tecnico ?? r.opinion ?? ''
-    }))
-  }), [data]);
+    }));
+
+    // Varias relaciones distintas pueden unir el mismo par de nodos: un objeto
+    // robado está a la vez en belongsTo y en usedByOwner con su dueño. Con una
+    // curvatura única se dibujarían una encima de otra y solo se vería la
+    // última, así que se reparte la curvatura a un lado y otro del eje.
+    const porPar = new Map();
+    links.forEach(l => {
+      const clave = [l.source, l.target].sort().join('\u0000');
+      if (!porPar.has(clave)) porPar.set(clave, []);
+      porPar.get(clave).push(l);
+    });
+    porPar.forEach(grupo => {
+      if (grupo.length === 1) {
+        grupo[0].curvatura = 0.2;      // una sola: como hasta ahora
+        return;
+      }
+      grupo.forEach((l, i) => {
+        const nivel = Math.floor(i / 2) + 1;
+        l.curvatura = (i % 2 === 0 ? 1 : -1) * 0.25 * nivel;
+      });
+    });
+
+    return {
+      nodes: data.nodos.map(n => ({
+        id: n.nombre,
+        etiquetas: n.etiquetas,
+        propiedades: n.propiedades,
+        opinion: n.opinion_tecnico ?? n.opinion ?? ''
+      })),
+      links
+    };
+  }, [data]);
 
   useEffect(() => {
     if (fgRef.current && gData.nodes.length > 0) {
@@ -205,7 +230,7 @@ const VisualizadorGrafo = ({ data }) => {
 
         // --- RENDERIZADO DE RELACIONES CON TEXTO FIJO ---
         linkCanvasObjectMode={() => 'after'}
-        linkCurvature={0.2}
+        linkCurvature={link => link.curvatura ?? 0.2}
         linkDirectionalArrowLength={3}
 
         // Aplicamos el color a la línea de la relación
@@ -216,23 +241,56 @@ const VisualizadorGrafo = ({ data }) => {
         
         // Aplicamos el patrón de línea (discontinua / punteada)
         linkLineDash={link => getDashPorTipo(link.tipo)}
-        // El patrón codifica el tipo de relación, así que la opinión usa el
-        // grosor: trazo grueso cuando el revisor ha opinado sobre ella.
-        linkWidth={link => (tieneOpinion(link.opinion) ? 3.5 : 1.5)}
+        linkWidth={1.5}
 
         linkCanvasObject={(link, ctx, globalScale) => {
-          const label = tieneOpinion(link.opinion)
-            ? `${link.label} [${link.opinion}]`
-            : link.label;
+          const start = link.source;
+          const end = link.target;
+
+          // Relación con opinión del revisor: se resalta con un halo del mismo
+          // color, trazado continuo y ancho por detrás de la línea. No altera
+          // la forma ni el patrón de guiones, así que el tipo de relación se
+          // sigue leyendo igual. La opinión concreta se consulta en el bocadillo.
+          if (tieneOpinion(link.opinion)) {
+            const cps = link.__controlPoints;   // presente cuando hay curvatura
+
+            ctx.save();
+            // Lo ya pintado queda por encima: el halo rodea la línea en vez
+            // de taparla (linkCanvasObjectMode es 'after').
+            ctx.globalCompositeOperation = 'destination-over';
+            ctx.strokeStyle = getColorPorTipo(link.tipo);
+            ctx.globalAlpha = 0.28;
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.moveTo(start.x, start.y);
+            if (cps && cps.length >= 2) {
+              ctx.quadraticCurveTo(cps[0], cps[1], end.x, end.y);
+            } else {
+              ctx.lineTo(end.x, end.y);
+            }
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          const label = link.label;
           const fontSize = 12 / globalScale; // Tamaño constante
           ctx.font = `${fontSize}px Sans-Serif`;
           
-          const start = link.source;
-          const end = link.target;
-          const textPos = {
-            x: start.x + (end.x - start.x) / 2,
-            y: start.y + (end.y - start.y) / 2
-          };
+          // Punto medio de la curva (t = 0,5 de la cuadrática), no de la
+          // cuerda: si no, las etiquetas de las relaciones que unen el mismo
+          // par de nodos caerían todas en el mismo sitio.
+          const cpsTexto = link.__controlPoints;
+          const textPos = (cpsTexto && cpsTexto.length >= 2)
+            ? {
+                x: 0.25 * start.x + 0.5 * cpsTexto[0] + 0.25 * end.x,
+                y: 0.25 * start.y + 0.5 * cpsTexto[1] + 0.25 * end.y
+              }
+            : {
+                x: start.x + (end.x - start.x) / 2,
+                y: start.y + (end.y - start.y) / 2
+              };
 
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';

@@ -22,3 +22,6 @@ backend/.vscode/
 backend/.devcontainer/
 # Copias de seguridad de los plugins
 backend/plugins/*.bak-*
+
+# Metadatos de zona que Windows adjunta a los ficheros descargados
+*:Zone.Identifier
