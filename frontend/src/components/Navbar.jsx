@@ -6,7 +6,7 @@ import { FiMenu, FiX } from 'react-icons/fi';
 import { useApp } from '../AppContext';
 
 export default function Navbar() {
-  const { language, toggleLanguage, t } = useApp();
+  const { language, toggleLanguage, t, userName, setUserName, REVISORES } = useApp();
   const [open, setOpen] = useState(false);
   return (
     <nav className="navbar">
@@ -34,6 +34,21 @@ export default function Navbar() {
             >
              {t('navbar.visualize')}
             </NavLink>
+          </li>
+          <li>
+            {/* Revisor activo: todas las opiniones se guardan y se leen a su
+                nombre. Necesario para las pruebas de evaluacion, donde varios
+                juristas anotan el mismo atestado. */}
+            <select
+              className="lang-selector"
+              value={userName}
+              onChange={e => setUserName(e.target.value)}
+              title={t('navbar.reviewer') || 'Revisor'}
+            >
+              {REVISORES.map(r => (
+                <option key={r} value={r}>{r.replace('_', ' ')}</option>
+              ))}
+            </select>
           </li>
           <li>
             <button onClick={toggleLanguage} className="lang-selector">
